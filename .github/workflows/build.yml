@@ -21,7 +21,27 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter test
+      - name: Run flutter test with failure annotations
+        shell: bash
+        run: |
+          set +e
+          flutter test --reporter expanded > /tmp/flutter-test.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          lines = Path('/tmp/flutter-test.log').read_text(errors='replace').splitlines()
+          starts = [i for i, line in enumerate(lines) if 'Test failed' in line or 'Some tests failed' in line]
+          selected = set()
+          for i in starts:
+            selected.update(range(max(0, i - 30), min(len(lines), i + 25)))
+          for i in sorted(selected):
+            line = lines[i].replace('%', '%25').replace('\r', '%0D')
+            print('::error::' + line)
+          PY
+          fi
+          cat /tmp/flutter-test.log
+          exit "$status"
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   android:
