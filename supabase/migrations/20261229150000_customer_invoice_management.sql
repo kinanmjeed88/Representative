@@ -7,7 +7,10 @@ returns text
 language sql immutable
 set search_path = public, pg_temp
 as $function$
-  select lower(regexp_replace(coalesce(btrim(p_name), ''), '\s+', ' ', 'g'));
+  select lower(regexp_replace(
+    regexp_replace(coalesce(p_name, ''), '^\s+|\s+$', '', 'g'),
+    '\s+', ' ', 'g'
+  ));
 $function$;
 
 revoke all on function public.customer_name_key(text) from public, anon;
