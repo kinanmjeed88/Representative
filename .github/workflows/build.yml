@@ -65,3 +65,40 @@ jobs:
           name: windows-build
           path: build/windows/x64/runner/Release/
           if-no-files-found: error
+
+  diagnose:
+    name: Temporary diagnostics
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.5
+          channel: stable
+          cache: true
+      - run: flutter config --no-analytics
+      - run: flutter pub get
+      - name: Capture analyze
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/representative-analyze.log 2>&1
+          echo "analyze_exit=$?"
+      - name: Capture tests
+        run: |
+          set +e
+          flutter test > /tmp/representative-test.log 2>&1
+          echo "test_exit=$?"
+      - name: Capture Android build
+        run: |
+          set +e
+          flutter build apk --release > /tmp/representative-android.log 2>&1
+          echo "android_exit=$?"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: representative-diagnostic-logs
+          path: |
+            /tmp/representative-analyze.log
+            /tmp/representative-test.log
+            /tmp/representative-android.log
+          if-no-files-found: warn
