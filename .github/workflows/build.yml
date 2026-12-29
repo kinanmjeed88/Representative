@@ -31,10 +31,10 @@ jobs:
             python3 - <<'PY'
           from pathlib import Path
           lines = Path('/tmp/flutter-test.log').read_text(errors='replace').splitlines()
-          starts = [i for i, line in enumerate(lines) if 'Test failed' in line or 'Some tests failed' in line]
+          starts = [i for i, line in enumerate(lines) if any(token in line for token in ('Test failed', 'Some tests failed', 'Expected:', 'Actual:', 'Which:', 'TestFailure', 'find.text', 'tester.tap', 'EXCEPTION CAUGHT'))]
           selected = set()
           for i in starts:
-            selected.update(range(max(0, i - 30), min(len(lines), i + 25)))
+            selected.update(range(max(0, i - 8), min(len(lines), i + 45)))
           for i in sorted(selected):
             line = lines[i].replace('%', '%25').replace('\r', '%0D')
             print('::error::' + line)
