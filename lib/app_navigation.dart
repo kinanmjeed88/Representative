@@ -72,6 +72,7 @@ class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
 
   Future<void> _confirmLogout(BuildContext context) async {
+    final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -92,7 +93,7 @@ class AppDrawer extends StatelessWidget {
     if (confirmed == true) {
       // Clear child routes before changing Auth state so a child page cannot
       // remain visible above the signed-out root.
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      navigator.popUntil((route) => route.isFirst);
       await AppState.instance.signOut();
     }
   }
@@ -122,7 +123,7 @@ class AppDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppState.instance;
     final profile = app.profile;
-    final can = (String key) => profile?.can(key) ?? false;
+    bool can(String key) => profile?.can(key) ?? false;
     final scheme = Theme.of(context).colorScheme;
 
     return Drawer(
@@ -140,7 +141,7 @@ class AppDrawer extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
+                        const Text(
                           kAppName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

@@ -29,15 +29,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.24.5
           channel: stable
           cache: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Use Java 17 for Gradle
+        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
       - run: flutter config --no-analytics
       - run: flutter pub get
       - run: flutter build apk --release
@@ -65,52 +67,3 @@ jobs:
           name: windows-build
           path: build/windows/x64/runner/Release/
           if-no-files-found: error
-
-  diagnose:
-    name: Temporary diagnostics
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-      actions: write
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.24.5
-          channel: stable
-          cache: true
-      - run: flutter config --no-analytics
-      - run: flutter pub get
-      - name: Capture analyze
-        run: |
-          set +e
-          flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/representative-analyze.log 2>&1
-          echo "analyze_exit=$?"
-      - name: Capture tests
-        run: |
-          set +e
-          flutter test > /tmp/representative-test.log 2>&1
-          echo "test_exit=$?"
-      - name: Capture Android build
-        run: |
-          set +e
-          flutter build apk --release > /tmp/representative-android.log 2>&1
-          echo "android_exit=$?"
-      - name: Publish captured logs as annotations
-        if: always()
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          for filename in (
-              '/tmp/representative-analyze.log',
-              '/tmp/representative-test.log',
-              '/tmp/representative-android.log',
-          ):
-              path = Path(filename)
-              text = path.read_text(errors='replace') if path.exists() else 'missing'
-              if len(text) > 18000:
-                  text = text[-18000:]
-              text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-              print(f'::error ::===== {path.name} =====%0A{text}')
-          PY

@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -98,11 +96,11 @@ Future<Uint8List> buildInvoicePdf({
       ),
     );
     if (i + 3 < primaryInfo.length) {
-      infoRows.add(const pw.SizedBox(height: 2));
+      infoRows.add(pw.SizedBox(height: 2));
     }
   }
   if (order.notes.isNotEmpty) {
-    infoRows.add(const pw.SizedBox(height: 2));
+    infoRows.add(pw.SizedBox(height: 2));
     infoRows.add(infoCell('ملاحظات', order.notes));
   }
 
@@ -127,14 +125,14 @@ Future<Uint8List> buildInvoicePdf({
                 isBold: true,
                 align: pw.TextAlign.center,
               ),
-              const pw.SizedBox(height: 2),
+              pw.SizedBox(height: 2),
               text(
                 'فاتورة رقم #${order.orderNumber}',
                 size: 15,
                 isBold: true,
                 align: pw.TextAlign.center,
               ),
-              const pw.SizedBox(height: 2),
+              pw.SizedBox(height: 2),
               text(
                 'التاريخ: ${invoiceDate.isEmpty ? '—' : invoiceDate}',
                 size: 10,
@@ -143,7 +141,7 @@ Future<Uint8List> buildInvoicePdf({
             ],
           ),
         ),
-        const pw.SizedBox(height: 10),
+        pw.SizedBox(height: 10),
         pw.Container(
           padding: pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: pw.BoxDecoration(
@@ -155,7 +153,7 @@ Future<Uint8List> buildInvoicePdf({
             children: infoRows,
           ),
         ),
-        const pw.SizedBox(height: 10),
+        pw.SizedBox(height: 10),
         pw.Align(
           alignment: pw.Alignment.center,
           child: text(
@@ -165,7 +163,7 @@ Future<Uint8List> buildInvoicePdf({
             align: pw.TextAlign.center,
           ),
         ),
-        const pw.SizedBox(height: 4),
+        pw.SizedBox(height: 4),
         pw.Table(
           columnWidths: showPrices
               ? <int, pw.TableColumnWidth>{
@@ -195,10 +193,10 @@ Future<Uint8List> buildInvoicePdf({
           ],
         ),
         if (items.isEmpty) ...<pw.Widget>[
-          const pw.SizedBox(height: 4),
+          pw.SizedBox(height: 4),
           text('لا توجد مواد محفوظة لهذه الفاتورة', size: 9),
         ],
-        const pw.SizedBox(height: 10),
+        pw.SizedBox(height: 10),
         if (showPrices)
           pw.Align(
             alignment: pw.Alignment.centerRight,
@@ -218,7 +216,7 @@ Future<Uint8List> buildInvoicePdf({
               ),
             ),
           ),
-        const pw.SizedBox(height: 12),
+        pw.SizedBox(height: 12),
         pw.Align(
           alignment: pw.Alignment.center,
           child: text('شكراً لتعاملكم معنا', size: 10, align: pw.TextAlign.center),
