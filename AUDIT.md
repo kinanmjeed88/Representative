@@ -13,7 +13,7 @@
 | حرجة | إنشاء الفاتورة كان writes متعددة غير transactional وكان العميل يرسل الأسعار والإجمالي. | RPC `create_order` يحسب الأسعار والإجمالي وينشئ الزبون والفاتورة والمواد والإشعار في transaction واحدة. |
 | عالية | الإحصائيات كانت تعتمد على حد 2000 فاتورة وتجميع المواد على الجهاز. | RPC `get_order_stats` و`get_top_items` تقوم بالتجميع في Postgres داخل نطاق المتجر. |
 | عالية | لا يوجد اشتراك Realtime في التطبيق. | اشتراكات للجداول الستة مع debounce وتحديث احتياطي كل 30 ثانية. |
-| عالية | صلاحيات جدول API لم تتضمن DML للأدوار `authenticated` و`service_role`. | grants صريحة للـ authenticated مع RLS، وإزالة صلاحيات anon على الجداول. |
+| عالية | صلاحيات جدول API لم تتضمن DML للأدوار `authenticated` و`service_role`. | grants صريحة للـ `authenticated` و`service_role` مع RLS، وإزالة صلاحيات `anon` على الجداول. |
 | متوسطة | مطابقة الزبون بالاسم فقط قد تدمج زبائن مختلفين؛ والقيمة غير الصالحة كانت تتحول إلى صفر. | المطابقة بالهاتف أو الاسم والمسار معاً، والتحقق من المدخلات والمخزون في الواجهة وPostgres. |
 
 ## البنية المنفّذة
@@ -35,7 +35,7 @@
 3. `20261229120200_supermarket_privileges.sql`
 4. `20261229120300_supermarket_service_role_privileges.sql`
 
-تم تطبيقها على المشروع، وتم إنشاء ملف رئيسي للمستخدم القديم ونسخ 20 مادة له. لا يوجد `service_role` في كود Flutter أو Git؛ سر الـ Edge Function في Supabase Secrets فقط.
+تم تطبيقها على المشروع، وتم إنشاء ملف رئيسي للمستخدم القديم ونسخ 20 مادة له. لا يوجد مفتاح `service_role` في كود Flutter أو Git؛ سر الـ Edge Function في Supabase Secrets فقط.
 
 ## Verification performed
 
@@ -48,9 +48,9 @@
 
 ## نتائج البناء والتحقق النهائي
 
-- run `52487309449` (push) وrun `52487315987` (pull request) نجحا على `09922f0`: Analyze، `flutter test`، Android APK وWindows.
-- artifacts الناتجة: `android-apk` المعرّف `18130852007` و`windows-build` المعرّف `18129443601`.
-- لا توجد أخطاء build معلقة. Commit اللاحق يحتوي على توثيق فقط، وتتم مراقبة runs الخاصة به بشكل منفصل.
+- run `52488030345` (push) وrun `52488040681` (pull request) نجحا على `ebe7ff1`: Analyze، `flutter test`، Android APK وWindows.
+- artifacts الناتجة من run الـ push: `android-apk` المعرّف `18129474157` و`windows-build` المعرّف `18130987076`.
+- لا توجد أخطاء build معلقة؛ التغييرات اللاحقة في هذا الملف توثيقية فقط ولا تغيّر كود التطبيق.
 - يمكن إجراء اختبار Realtime يدوي على هاتف وحاسوب فعليين للتأكد من سلوك الشبكات المختلفة؛ اختبار جلستين مستقلتين حقيقيين نجح بالفعل.
 
 ## ملاحظة النشر
