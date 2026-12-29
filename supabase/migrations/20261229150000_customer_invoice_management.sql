@@ -619,8 +619,6 @@ using (
     or public.current_has_permission('can_edit_customers')
     or public.current_has_permission('can_delete_customers')
     or public.current_has_permission('can_edit_orders')
-    or public.current_has_permission('can_delete_orders')
-    or public.current_has_permission('can_view_stats')
   )
 );
 
@@ -634,7 +632,6 @@ using (
     or public.current_has_permission('can_view_orders')
     or public.current_has_permission('can_edit_orders')
     or public.current_has_permission('can_delete_orders')
-    or public.current_has_permission('can_view_stats')
   )
 );
 
@@ -648,7 +645,6 @@ using (
     or public.current_has_permission('can_view_orders')
     or public.current_has_permission('can_edit_orders')
     or public.current_has_permission('can_delete_orders')
-    or public.current_has_permission('can_view_stats')
   )
 );
 

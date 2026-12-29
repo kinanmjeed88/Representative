@@ -53,6 +53,15 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           break;
         }
       }
+      // Keep an existing invoice linked even if the customer row is not
+      // available to this account. The server still resolves the real row by
+      // UUID; the snapshot merely keeps the form read-only and unchanged.
+      initialCustomer ??= Customer(
+        id: widget.order!.customerId!,
+        name: widget.order!.customerName,
+        phone: widget.order!.customerPhone,
+        location: widget.order!.customerLocation,
+      );
     }
     _selectedCustomer = initialCustomer;
     final order = widget.order;

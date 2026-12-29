@@ -41,6 +41,10 @@ void main() {
 
   testWidgets('products start hidden and open a floating quantity chooser',
       (tester) async {
+    // The form is intentionally long. Give the test viewport enough room for
+    // the lazy ListView to build the hidden-products hint and its toggle.
+    await tester.binding.setSurfaceSize(const Size(1200, 2000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       const MaterialApp(home: NewOrderScreen()),
     );

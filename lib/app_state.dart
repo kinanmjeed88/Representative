@@ -103,8 +103,7 @@ class AppState extends ChangeNotifier {
       can(kPermCreateOrder) ||
       can(kPermEditCustomers) ||
       can(kPermDeleteCustomers) ||
-      can(kPermEditOrders) ||
-      can(kPermDeleteOrders);
+      can(kPermEditOrders);
   bool get canAccessOrders =>
       can(kPermViewOrders) ||
       can(kPermEditOrders) ||
