@@ -21,7 +21,20 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter test
+      - name: Run flutter test with diagnostics
+        shell: bash
+        run: |
+          set +e
+          flutter test > /tmp/representative-test.log 2>&1
+          status=$?
+          python3 - <<'PY'
+          from pathlib import Path
+          lines = Path('/tmp/representative-test.log').read_text(errors='replace').splitlines()
+          for line in lines[-300:]:
+              message = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          PY
+          exit $status
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   android:
@@ -61,7 +74,20 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter build windows --release
+      - name: Build Windows with diagnostics
+        shell: bash
+        run: |
+          set +e
+          flutter build windows --release > /tmp/representative-windows.log 2>&1
+          status=$?
+          python3 - <<'PY'
+          from pathlib import Path
+          lines = Path('/tmp/representative-windows.log').read_text(errors='replace').splitlines()
+          for line in lines[-300:]:
+              message = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error::' + message)
+          PY
+          exit $status
       - uses: actions/upload-artifact@v6
         with:
           name: windows-build
