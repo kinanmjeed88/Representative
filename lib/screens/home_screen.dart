@@ -72,81 +72,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (ok == true) await AppState.instance.signOut();
   }
 
-  Future<void> _switchAccount() async {
-    final app = AppState.instance;
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('اختيار الحساب', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              if (app.mainProfile != null)
-                ListTile(
-                  leading: const Icon(Icons.shield),
-                  title: Text(app.mainProfile!.displayName),
-                  subtitle: const Text('الحساب الرئيسي'),
-                  onTap: () {
-                    app.switchToProfile(app.mainProfile!);
-                    Navigator.pop(ctx);
-                  },
-                ),
-              for (final s in app.subAccounts)
-                ListTile(
-                  leading: const Icon(Icons.person),
-                  title: Text(s.displayName),
-                  subtitle: Text(s.isActive ? 'حساب ثانوي' : 'موقوف'),
-                  enabled: s.isActive,
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await _askPin(s);
-                  },
-                ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _askPin(Profile p) async {
-    final ctl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('الرمز السري — ${p.displayName}'),
-        content: TextField(
-          controller: ctl,
-          obscureText: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'الرمز السري',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctl.text.trim() == (p.pin ?? '')),
-            child: const Text('دخول'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      AppState.instance.switchToProfile(p);
-    } else if (ok == false && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('رمز غير صحيح أو تم الإلغاء')),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = AppState.instance;
@@ -157,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final p = app.profile;
         if (p == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         final can = (String k) => p.can(k);
-        final recent = app.orders.take(5).toList();
+        final recent = can(kPermViewOrders) ? app.orders.take(5).toList() : <OrderRow>[];
         return Scaffold(
           appBar: AppBar(
             title: Column(
@@ -171,20 +96,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             actions: <Widget>[
-              if (app.isMain && app.subAccounts.isNotEmpty)
-                IconButton(
-                  tooltip: 'تبديل الحساب',
-                  icon: const Icon(Icons.account_circle),
-                  onPressed: _switchAccount,
-                ),
-              if (!app.isMain)
-                IconButton(
-                  tooltip: 'العودة للحساب الرئيسي',
-                  icon: const Icon(Icons.shield),
-                  onPressed: () {
-                    if (app.mainProfile != null) app.switchToProfile(app.mainProfile!);
-                  },
-                ),
               IconButton(
                 tooltip: 'تحديث',
                 icon: const Icon(Icons.refresh),
@@ -336,13 +247,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: Colors.green,
                         onTap: () => _open(const ProductsScreen()),
                       ),
-                    ActionTile(
-                      icon: Icons.notifications,
-                      label: 'الإشعارات',
-                      color: Colors.deepOrange,
-                      badge: app.unreadNotifications,
-                      onTap: () => _open(const NotificationsScreen()),
-                    ),
+                    if (app.isMain)
+                      ActionTile(
+                        icon: Icons.notifications,
+                        label: 'الإشعارات',
+                        color: Colors.deepOrange,
+                        badge: app.unreadNotifications,
+                        onTap: () => _open(const NotificationsScreen()),
+                      ),
                   ],
                 ),
 
@@ -358,7 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         title: Text(o.customerName),
                         subtitle: Text(
                           '${fmtDateTime(o.createdAt)} • ${statusLabel(o.status)}'
-                          '${app.creatorName(o.createdBy) != null ? ' • ${app.creatorName(o.createdBy)}' : ''}',
+                          '${app.displayCreator(o).isEmpty ? '' : ' • ${app.displayCreator(o)}'}',
                         ),
                         trailing: Text(
                           fmtMoney(o.total),

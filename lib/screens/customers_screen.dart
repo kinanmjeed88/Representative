@@ -152,7 +152,7 @@ class CustomerDetailScreen extends StatelessWidget {
                       title: Text('فاتورة #${o.orderNumber}'),
                       subtitle: Text(
                         '${fmtDateTime(o.createdAt)} • ${statusLabel(o.status)}'
-                        '${app.creatorName(o.createdBy) != null ? ' • ${app.creatorName(o.createdBy)}' : ''}',
+                        '${app.displayCreator(o).isEmpty ? '' : ' • ${app.displayCreator(o)}'}',
                       ),
                       trailing: Text(
                         fmtMoney(o.total),

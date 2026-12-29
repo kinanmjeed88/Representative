@@ -137,8 +137,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           onPressed: () => setState(() => _obscure = !_obscure),
                         ),
                       ),
-                      validator: (v) => (v == null || v.length < 6)
-                          ? 'كلمة المرور 6 أحرف على الأقل'
+                      validator: (v) => (v == null || v.length < 8)
+                          ? 'كلمة المرور 8 أحرف على الأقل'
                           : null,
                     ),
                     if (_error != null) ...<Widget>[

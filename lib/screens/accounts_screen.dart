@@ -15,29 +15,40 @@ class AccountsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _edit(BuildContext context, Profile p) async {
+  Future<void> _edit(BuildContext context, Profile account) async {
     await showDialog<void>(
       context: context,
-      builder: (_) => _AccountFormDialog(existing: p),
+      builder: (_) => _AccountFormDialog(existing: account),
     );
   }
 
-  Future<void> _delete(BuildContext context, Profile p) async {
-    final ok = await showDialog<bool>(
+  Future<void> _delete(BuildContext context, Profile account) async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('حذف الحساب'),
-        content: Text('سيتم حذف الحساب الثانوي "${p.displayName}" نهائياً. هل تريد المتابعة؟'),
+        content: Text(
+          'سيتم حذف المستخدم "${account.displayName}" ونهو جلسة استخدامه. '
+          'تبقى الفواتير المحفوظة مرتبطة بالمتجر. هل تريد المتابعة؟',
+        ),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
         ],
       ),
     );
-    if (ok == true) {
-      final err = await AppState.instance.deleteSubAccount(p.id);
-      if (context.mounted && err != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+    if (confirmed == true) {
+      final message = await AppState.instance.deleteSubAccount(account.id);
+      if (context.mounted && message != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
       }
     }
   }
@@ -59,17 +70,18 @@ class AccountsScreen extends StatelessWidget {
           if (app.subAccounts.isEmpty) {
             return const EmptyState(
               icon: Icons.group,
-              message: 'لا توجد حسابات ثانوية. أضف حساباً ليتمكن الموظف من إنشاء الفواتير.',
+              message:
+                  'لا توجد حسابات ثانوية. أنشئ مستخدماً ببريد وكلمة مرور ليتمكن الموظف من تسجيل الدخول من أي جهاز.',
             );
           }
           return ListView.builder(
             padding: const EdgeInsets.all(16).copyWith(bottom: 96),
             itemCount: app.subAccounts.length,
-            itemBuilder: (context, i) {
-              final p = app.subAccounts[i];
+            itemBuilder: (context, index) {
+              final account = app.subAccounts[index];
               final enabled = <String>[
-                for (final k in kAllPermissionKeys)
-                  if (p.can(k)) kPermissionLabels[k] ?? k,
+                for (final key in kAllPermissionKeys)
+                  if (account.can(key)) kPermissionLabels[key] ?? key,
               ];
               return Card(
                 elevation: 0,
@@ -81,20 +93,32 @@ class AccountsScreen extends StatelessWidget {
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          CircleAvatar(child: Text(p.displayName.isEmpty ? '?' : p.displayName.substring(0, 1))),
+                          CircleAvatar(
+                            child: Text(
+                              account.displayName.isEmpty
+                                  ? '?'
+                                  : account.displayName.substring(0, 1),
+                            ),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text(
-                                  p.displayName,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  account.displayName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
                                 ),
+                                Text(account.email),
                                 Text(
-                                  p.isActive ? 'نشط' : 'موقوف',
+                                  account.isActive ? 'نشط' : 'موقوف',
                                   style: TextStyle(
-                                    color: p.isActive ? Colors.green : scheme.error,
+                                    color: account.isActive
+                                        ? Colors.green
+                                        : scheme.error,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -104,12 +128,12 @@ class AccountsScreen extends StatelessWidget {
                           IconButton(
                             tooltip: 'تعديل',
                             icon: const Icon(Icons.edit),
-                            onPressed: () => _edit(context, p),
+                            onPressed: () => _edit(context, account),
                           ),
                           IconButton(
                             tooltip: 'حذف',
                             icon: Icon(Icons.delete, color: scheme.error),
-                            onPressed: () => _delete(context, p),
+                            onPressed: () => _delete(context, account),
                           ),
                         ],
                       ),
@@ -120,7 +144,10 @@ class AccountsScreen extends StatelessWidget {
                         children: <Widget>[
                           for (final label in enabled)
                             Chip(
-                              label: Text(label, style: const TextStyle(fontSize: 11)),
+                              label: Text(
+                                label,
+                                style: const TextStyle(fontSize: 11),
+                              ),
                               visualDensity: VisualDensity.compact,
                             ),
                         ],
@@ -146,49 +173,58 @@ class _AccountFormDialog extends StatefulWidget {
 }
 
 class _AccountFormDialogState extends State<_AccountFormDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
-  late final TextEditingController _pin;
+  late final TextEditingController _email;
+  late final TextEditingController _password;
   late bool _isActive;
-  late Map<String, bool> _perms;
+  late bool _obscure;
+  late Map<String, bool> _permissions;
   bool _saving = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    final e = widget.existing;
-    _name = TextEditingController(text: e?.displayName ?? '');
-    _pin = TextEditingController(text: e?.pin ?? '');
-    _isActive = e?.isActive ?? true;
-    _perms = <String, bool>{
-      for (final k in kAllPermissionKeys) k: e?.can(k) ?? kDefaultSecondaryPermissions[k] ?? false,
+    final account = widget.existing;
+    _name = TextEditingController(text: account?.displayName ?? '');
+    _email = TextEditingController(text: account?.email ?? '');
+    _password = TextEditingController();
+    _isActive = account?.isActive ?? true;
+    _obscure = true;
+    _permissions = <String, bool>{
+      for (final key in kAllPermissionKeys)
+        key: account?.can(key) ?? kDefaultSecondaryPermissions[key] ?? false,
     };
   }
 
   @override
   void dispose() {
     _name.dispose();
-    _pin.dispose();
+    _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
     setState(() {
       _saving = true;
       _error = null;
     });
-    final err = await AppState.instance.saveSubAccount(
+    final message = await AppState.instance.saveSubAccount(
       id: widget.existing?.id,
-      name: _name.text,
-      pin: _pin.text,
+      name: _name.text.trim(),
+      email: _email.text.trim(),
+      password: _password.text.isEmpty ? null : _password.text,
       isActive: _isActive,
-      permissions: Map<String, bool>.from(_perms),
+      permissions: Map<String, bool>.from(_permissions),
     );
     if (!mounted) return;
-    if (err != null) {
+    if (message != null) {
       setState(() {
         _saving = false;
-        _error = err;
+        _error = message;
       });
       return;
     }
@@ -197,55 +233,112 @@ class _AccountFormDialogState extends State<_AccountFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final editing = widget.existing != null;
     return AlertDialog(
-      title: Text(widget.existing == null ? 'حساب ثانوي جديد' : 'تعديل الحساب'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            TextField(
-              controller: _name,
-              decoration: const InputDecoration(
-                labelText: 'اسم الموظف / الحساب',
-                border: OutlineInputBorder(),
-              ),
+      title: Text(editing ? 'تعديل الحساب الثانوي' : 'حساب ثانوي جديد'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                TextFormField(
+                  controller: _name,
+                  decoration: const InputDecoration(
+                    labelText: 'اسم الموظف / الحساب',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'الاسم مطلوب'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'البريد الإلكتروني لتسجيل الدخول',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    final email = value?.trim() ?? '';
+                    if (email.isEmpty) return 'البريد الإلكتروني مطلوب';
+                    if (!email.contains('@') || !email.contains('.')) {
+                      return 'بريد إلكتروني غير صالح';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _password,
+                  obscureText: _obscure,
+                  decoration: InputDecoration(
+                    labelText: editing
+                        ? 'كلمة مرور جديدة (اختياري)'
+                        : 'كلمة المرور (8 أحرف على الأقل)',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscure
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                    ),
+                  ),
+                  validator: (value) {
+                    if (!editing && (value == null || value.length < 8)) {
+                      return 'كلمة المرور 8 أحرف على الأقل';
+                    }
+                    if (value != null &&
+                        value.isNotEmpty &&
+                        value.length < 8) {
+                      return 'كلمة المرور 8 أحرف على الأقل';
+                    }
+                    return null;
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('الحساب نشط'),
+                  subtitle: const Text(
+                    'إيقاف الحساب يمنع جلسة الموظف من الوصول إلى بيانات المتجر.',
+                  ),
+                  value: _isActive,
+                  onChanged: (value) => setState(() => _isActive = value),
+                ),
+                const Divider(),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'الصلاحيات',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                for (final key in kAllPermissionKeys)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(kPermissionLabels[key] ?? key),
+                    value: _permissions[key] ?? false,
+                    onChanged: (value) => setState(
+                      () => _permissions[key] = value ?? false,
+                    ),
+                  ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _pin,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'الرمز السري (4 أرقام على الأقل)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('الحساب نشط'),
-              value: _isActive,
-              onChanged: (v) => setState(() => _isActive = v),
-            ),
-            const Divider(),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text('الصلاحيات', style: Theme.of(context).textTheme.titleSmall),
-            ),
-            for (final k in kAllPermissionKeys)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(kPermissionLabels[k] ?? k),
-                value: _perms[k] ?? false,
-                onChanged: (v) => setState(() => _perms[k] = v ?? false),
-              ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ),
-          ],
+          ),
         ),
       ),
       actions: <Widget>[

@@ -18,8 +18,11 @@ String normalize(String s) => s.trim().toLowerCase();
 
 DateTime startOfDay(DateTime d) => DateTime(d.year, d.month, d.day);
 
-/// بداية الأسبوع: قبل 7 أيام من اليوم (فترة متحركة).
-DateTime startOfWeek(DateTime now) => startOfDay(now).subtract(const Duration(days: 7));
+/// بداية الأسبوع: يوم الاثنين، متوافقة مع date_trunc('week') في Postgres.
+DateTime startOfWeek(DateTime now) {
+  final daysSinceMonday = now.weekday - DateTime.monday;
+  return startOfDay(now).subtract(Duration(days: daysSinceMonday));
+}
 
 DateTime startOfMonth(DateTime now) => DateTime(now.year, now.month, 1);
 

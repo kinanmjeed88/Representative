@@ -11,7 +11,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
     url: kSupabaseUrl,
-    publishableKey: kSupabasePublishableKey,
+    // supabase_flutter 2.8.0 uses the older anonKey initialization argument.
+    anonKey: kSupabasePublishableKey,
   );
   runApp(const SuperMartApp());
 }

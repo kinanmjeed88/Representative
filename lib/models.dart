@@ -1,20 +1,22 @@
-// نماذج البيانات المطابقة لجداول Supabase.
+// Data models matching the public Supabase schema.
 
-num toNum(dynamic v) {
-  if (v == null) return 0;
-  if (v is num) return v;
-  return num.tryParse(v.toString()) ?? 0;
+num toNum(dynamic value) {
+  if (value == null) return 0;
+  if (value is num) return value;
+  return num.tryParse(value.toString()) ?? 0;
 }
 
-int toIntValue(dynamic v) => toNum(v).toInt();
+int toIntValue(dynamic value) => toNum(value).toInt();
 
-String toStr(dynamic v) => v == null ? '' : v.toString();
+String toStr(dynamic value) => value == null ? '' : value.toString();
 
-bool toBool(dynamic v) => v == true || v == 1 || v == 'true';
+bool toBool(dynamic value) =>
+    value == true || value == 1 || value == 'true' || value == 't';
 
-DateTime? toDate(dynamic v) {
-  if (v == null || v.toString().isEmpty) return null;
-  return DateTime.tryParse(v.toString())?.toLocal();
+DateTime? toDate(dynamic value) {
+  if (value == null || value.toString().isEmpty) return null;
+  if (value is DateTime) return value.toLocal();
+  return DateTime.tryParse(value.toString())?.toLocal();
 }
 
 class Profile {
@@ -26,8 +28,8 @@ class Profile {
     required this.isActive,
     required this.permissions,
     this.parentId,
-    this.pin,
     this.createdAt,
+    this.deletedAt,
   });
 
   final String id;
@@ -37,31 +39,33 @@ class Profile {
   final bool isActive;
   final Map<String, dynamic> permissions;
   final String? parentId;
-  final String? pin;
   final DateTime? createdAt;
+  final DateTime? deletedAt;
 
   bool get isMain => role == 'main';
 
-  bool can(String key) => permissions[key] == true;
+  // Main accounts always have every permission; secondary permissions are
+  // enforced again by Postgres RLS and RPCs.
+  bool can(String key) => isMain || permissions[key] == true;
 
-  factory Profile.fromMap(Map<String, dynamic> m) {
-    final raw = m['permissions'];
-    final Map<String, dynamic> perms = <String, dynamic>{};
+  factory Profile.fromMap(Map<String, dynamic> map) {
+    final raw = map['permissions'];
+    final permissions = <String, dynamic>{};
     if (raw is Map) {
-      raw.forEach((k, v) {
-        if (k is String) perms[k] = v;
+      raw.forEach((key, value) {
+        if (key is String) permissions[key] = value;
       });
     }
     return Profile(
-      id: toStr(m['id']),
-      email: toStr(m['email']),
-      displayName: toStr(m['display_name']),
-      role: toStr(m['role']).isEmpty ? 'secondary' : toStr(m['role']),
-      isActive: toBool(m['is_active']),
-      permissions: perms,
-      parentId: m['parent_id'] == null ? null : toStr(m['parent_id']),
-      pin: m['pin'] == null ? null : toStr(m['pin']),
-      createdAt: toDate(m['created_at']),
+      id: toStr(map['id']),
+      email: toStr(map['email']),
+      displayName: toStr(map['display_name']),
+      role: toStr(map['role']).isEmpty ? 'secondary' : toStr(map['role']),
+      isActive: toBool(map['is_active']),
+      permissions: permissions,
+      parentId: map['parent_id'] == null ? null : toStr(map['parent_id']),
+      createdAt: toDate(map['created_at']),
+      deletedAt: toDate(map['deleted_at']),
     );
   }
 
@@ -72,8 +76,8 @@ class Profile {
         'role': role,
         'parent_id': parentId,
         'is_active': isActive,
-        'pin': pin,
         'permissions': permissions,
+        'deleted_at': deletedAt?.toUtc().toIso8601String(),
       };
 }
 
@@ -87,6 +91,7 @@ class Product {
     this.category = '',
     this.unit = 'قطعة',
     this.createdBy,
+    this.storeId,
   });
 
   final String id;
@@ -97,16 +102,18 @@ class Product {
   final int stock;
   final bool isActive;
   final String? createdBy;
+  final String? storeId;
 
-  factory Product.fromMap(Map<String, dynamic> m) => Product(
-        id: toStr(m['id']),
-        name: toStr(m['name']),
-        category: toStr(m['category']),
-        price: toNum(m['price']),
-        unit: toStr(m['unit']).isEmpty ? 'قطعة' : toStr(m['unit']),
-        stock: toIntValue(m['stock']),
-        isActive: toBool(m['is_active']),
-        createdBy: m['created_by'] == null ? null : toStr(m['created_by']),
+  factory Product.fromMap(Map<String, dynamic> map) => Product(
+        id: toStr(map['id']),
+        name: toStr(map['name']),
+        category: toStr(map['category']),
+        price: toNum(map['price']),
+        unit: toStr(map['unit']).isEmpty ? 'قطعة' : toStr(map['unit']),
+        stock: toIntValue(map['stock']),
+        isActive: toBool(map['is_active']),
+        createdBy: map['created_by'] == null ? null : toStr(map['created_by']),
+        storeId: map['store_id'] == null ? null : toStr(map['store_id']),
       );
 
   Map<String, dynamic> toMap() => <String, dynamic>{
@@ -128,6 +135,7 @@ class Customer {
     this.notes = '',
     this.createdBy,
     this.createdAt,
+    this.storeId,
   });
 
   final String id;
@@ -137,15 +145,17 @@ class Customer {
   final String notes;
   final String? createdBy;
   final DateTime? createdAt;
+  final String? storeId;
 
-  factory Customer.fromMap(Map<String, dynamic> m) => Customer(
-        id: toStr(m['id']),
-        name: toStr(m['name']),
-        phone: toStr(m['phone']),
-        location: toStr(m['location']),
-        notes: toStr(m['notes']),
-        createdBy: m['created_by'] == null ? null : toStr(m['created_by']),
-        createdAt: toDate(m['created_at']),
+  factory Customer.fromMap(Map<String, dynamic> map) => Customer(
+        id: toStr(map['id']),
+        name: toStr(map['name']),
+        phone: toStr(map['phone']),
+        location: toStr(map['location']),
+        notes: toStr(map['notes']),
+        createdBy: map['created_by'] == null ? null : toStr(map['created_by']),
+        createdAt: toDate(map['created_at']),
+        storeId: map['store_id'] == null ? null : toStr(map['store_id']),
       );
 
   Map<String, dynamic> toMap() => <String, dynamic>{
@@ -154,6 +164,7 @@ class Customer {
         'location': location,
         'notes': notes,
         'created_by': createdBy,
+        'store_id': storeId,
       };
 }
 
@@ -168,8 +179,10 @@ class OrderRow {
     this.customerPhone = '',
     this.customerLocation = '',
     this.createdBy,
+    this.createdByName = '',
     this.notes = '',
     this.createdAt,
+    this.storeId,
   });
 
   final String id;
@@ -179,23 +192,43 @@ class OrderRow {
   final String customerPhone;
   final String customerLocation;
   final String? createdBy;
+  final String createdByName;
   final String status;
   final num total;
   final String notes;
   final DateTime? createdAt;
+  final String? storeId;
 
-  factory OrderRow.fromMap(Map<String, dynamic> m) => OrderRow(
-        id: toStr(m['id']),
-        orderNumber: toIntValue(m['order_number']),
-        customerId: m['customer_id'] == null ? null : toStr(m['customer_id']),
-        customerName: toStr(m['customer_name']),
-        customerPhone: toStr(m['customer_phone']),
-        customerLocation: toStr(m['customer_location']),
-        createdBy: m['created_by'] == null ? null : toStr(m['created_by']),
-        status: toStr(m['status']),
-        total: toNum(m['total']),
-        notes: toStr(m['notes']),
-        createdAt: toDate(m['created_at']),
+  factory OrderRow.fromMap(Map<String, dynamic> map) => OrderRow(
+        id: toStr(map['id']),
+        orderNumber: toIntValue(map['order_number']),
+        customerId: map['customer_id'] == null ? null : toStr(map['customer_id']),
+        customerName: toStr(map['customer_name']),
+        customerPhone: toStr(map['customer_phone']),
+        customerLocation: toStr(map['customer_location']),
+        createdBy: map['created_by'] == null ? null : toStr(map['created_by']),
+        createdByName: toStr(map['created_by_name']),
+        status: toStr(map['status']),
+        total: toNum(map['total']),
+        notes: toStr(map['notes']),
+        createdAt: toDate(map['created_at']),
+        storeId: map['store_id'] == null ? null : toStr(map['store_id']),
+      );
+
+  OrderRow copyWith({String? status}) => OrderRow(
+        id: id,
+        orderNumber: orderNumber,
+        customerId: customerId,
+        customerName: customerName,
+        customerPhone: customerPhone,
+        customerLocation: customerLocation,
+        createdBy: createdBy,
+        createdByName: createdByName,
+        status: status ?? this.status,
+        total: total,
+        notes: notes,
+        createdAt: createdAt,
+        storeId: storeId,
       );
 }
 
@@ -208,6 +241,7 @@ class OrderItem {
     required this.unitPrice,
     required this.subtotal,
     this.productId,
+    this.storeId,
   });
 
   final String id;
@@ -217,15 +251,17 @@ class OrderItem {
   final int quantity;
   final num unitPrice;
   final num subtotal;
+  final String? storeId;
 
-  factory OrderItem.fromMap(Map<String, dynamic> m) => OrderItem(
-        id: toStr(m['id']),
-        orderId: toStr(m['order_id']),
-        productId: m['product_id'] == null ? null : toStr(m['product_id']),
-        productName: toStr(m['product_name']),
-        quantity: toIntValue(m['quantity']),
-        unitPrice: toNum(m['unit_price']),
-        subtotal: toNum(m['subtotal']),
+  factory OrderItem.fromMap(Map<String, dynamic> map) => OrderItem(
+        id: toStr(map['id']),
+        orderId: toStr(map['order_id']),
+        productId: map['product_id'] == null ? null : toStr(map['product_id']),
+        productName: toStr(map['product_name']),
+        quantity: toIntValue(map['quantity']),
+        unitPrice: toNum(map['unit_price']),
+        subtotal: toNum(map['subtotal']),
+        storeId: map['store_id'] == null ? null : toStr(map['store_id']),
       );
 }
 
@@ -239,6 +275,7 @@ class AppNotification {
     required this.createdAt,
     this.orderId,
     this.type = 'order',
+    this.storeId,
   });
 
   final String id;
@@ -249,16 +286,30 @@ class AppNotification {
   final String type;
   final bool isRead;
   final DateTime createdAt;
+  final String? storeId;
 
-  factory AppNotification.fromMap(Map<String, dynamic> m) => AppNotification(
-        id: toStr(m['id']),
-        userId: toStr(m['user_id']),
-        orderId: m['order_id'] == null ? null : toStr(m['order_id']),
-        title: toStr(m['title']),
-        body: toStr(m['body']),
-        type: toStr(m['type']).isEmpty ? 'order' : toStr(m['type']),
-        isRead: toBool(m['is_read']),
-        createdAt: toDate(m['created_at']) ?? DateTime.now(),
+  factory AppNotification.fromMap(Map<String, dynamic> map) => AppNotification(
+        id: toStr(map['id']),
+        userId: toStr(map['user_id']),
+        orderId: map['order_id'] == null ? null : toStr(map['order_id']),
+        title: toStr(map['title']),
+        body: toStr(map['body']),
+        type: toStr(map['type']).isEmpty ? 'order' : toStr(map['type']),
+        isRead: toBool(map['is_read']),
+        createdAt: toDate(map['created_at']) ?? DateTime.now(),
+        storeId: map['store_id'] == null ? null : toStr(map['store_id']),
+      );
+
+  AppNotification copyWithRead(bool read) => AppNotification(
+        id: id,
+        userId: userId,
+        orderId: orderId,
+        title: title,
+        body: body,
+        type: type,
+        isRead: read,
+        createdAt: createdAt,
+        storeId: storeId,
       );
 }
 

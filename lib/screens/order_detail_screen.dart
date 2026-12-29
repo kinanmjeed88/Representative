@@ -38,7 +38,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final scheme = Theme.of(context).colorScheme;
     final current = app.orders.where((o) => o.id == widget.order.id).toList();
     final o = current.isEmpty ? widget.order : current.first;
-    final creator = app.creatorName(o.createdBy);
+    final creator = app.displayCreator(o);
     return Scaffold(
       appBar: AppBar(
         title: Text('فاتورة #${o.orderNumber}'),
@@ -74,7 +74,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     _row(context, Icons.phone, 'الهاتف', o.customerPhone),
                     _row(context, Icons.location_on, 'الموقع', o.customerLocation),
                     _row(context, Icons.schedule, 'التاريخ', fmtDateTime(o.createdAt)),
-                    if (creator != null) _row(context, Icons.badge, 'بواسطة', creator),
+                    if (creator.isNotEmpty) _row(context, Icons.badge, 'بواسطة', creator),
                     _row(context, Icons.info_outline, 'الحالة', statusLabel(o.status)),
                     if (o.notes.isNotEmpty) _row(context, Icons.note, 'ملاحظات', o.notes),
                   ],

@@ -57,7 +57,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         itemCount: list.length,
                         itemBuilder: (context, i) {
                           final o = list[i];
-                          final creator = app.creatorName(o.createdBy);
+                          final creator = app.displayCreator(o);
                           return Card(
                             elevation: 0,
                             color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -66,7 +66,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               title: Text(o.customerName),
                               subtitle: Text(
                                 '${fmtDateTime(o.createdAt)} • ${statusLabel(o.status)}'
-                                '${creator != null ? ' • $creator' : ''}',
+                                '${creator.isEmpty ? '' : ' • $creator'}',
                               ),
                               trailing: Text(
                                 fmtMoney(o.total),

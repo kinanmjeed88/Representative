@@ -31,15 +31,29 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     super.dispose();
   }
 
+  void _increment(CartItem item) {
+    if (item.quantity >= item.product.stock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('المخزون المتاح من ${item.product.name}: ${item.product.stock}')),
+      );
+      return;
+    }
+    setState(() => item.quantity++);
+  }
+
   void _add(Product p) {
-    final i = _cart.indexWhere((c) => c.product.id == p.id);
-    setState(() {
-      if (i >= 0) {
-        _cart[i].quantity++;
-      } else {
-        _cart.add(CartItem(product: p));
-      }
-    });
+    final existing = _cart.where((item) => item.product.id == p.id).toList();
+    if (existing.isNotEmpty) {
+      _increment(existing.first);
+      return;
+    }
+    if (p.stock < 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${p.name} غير متوفر حالياً')),
+      );
+      return;
+    }
+    setState(() => _cart.add(CartItem(product: p)));
   }
 
   void _dec(CartItem c) {
@@ -203,7 +217,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                         Text('${c.quantity}', style: const TextStyle(fontWeight: FontWeight.bold)),
                         IconButton(
                           icon: const Icon(Icons.add_circle_outline),
-                          onPressed: () => setState(() => c.quantity++),
+                          onPressed: () => _increment(c),
                         ),
                       ],
                     ),

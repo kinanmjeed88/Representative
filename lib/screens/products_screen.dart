@@ -132,8 +132,20 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
   }
 
   Future<void> _save() async {
-    final price = num.tryParse(_price.text.trim()) ?? -1;
-    final stock = int.tryParse(_stock.text.trim()) ?? 0;
+    final price = num.tryParse(_price.text.trim());
+    final stock = int.tryParse(_stock.text.trim());
+    if (_name.text.trim().isEmpty) {
+      setState(() => _error = 'اسم المادة مطلوب.');
+      return;
+    }
+    if (price == null || !price.isFinite || price < 0) {
+      setState(() => _error = 'أدخل سعراً رقماً صحيحاً وغير سالب.');
+      return;
+    }
+    if (stock == null || stock < 0) {
+      setState(() => _error = 'أدخل مخزوناً صحيحاً وغير سالب.');
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -141,7 +153,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     final err = await AppState.instance.saveProduct(
       id: widget.existing?.id,
       name: _name.text,
-      price: price < 0 ? 0 : price,
+      price: price,
       unit: _unit.text,
       stock: stock,
       category: _category.text,
