@@ -201,21 +201,21 @@ class AppDrawer extends StatelessWidget {
                       label: 'فاتورة جديدة',
                       onTap: () => openAppRoute(context, AppRoutes.newOrder),
                     ),
-                  if (can(kPermViewCustomers))
+                  if (app.canAccessCustomers)
                     _tile(
                       context,
                       icon: Icons.person_add_alt_1_outlined,
                       label: 'الزبائن',
                       onTap: () => openAppRoute(context, AppRoutes.customers),
                     ),
-                  if (can(kPermViewOrders))
+                  if (app.canAccessOrders)
                     _tile(
                       context,
                       icon: Icons.receipt_long,
                       label: 'الفواتير',
                       onTap: () => openAppRoute(context, AppRoutes.orders),
                     ),
-                  if (can(kPermViewProducts))
+                  if (app.canAccessProducts)
                     _tile(
                       context,
                       icon: Icons.inventory_2_outlined,

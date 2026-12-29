@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:representative/bundled_font.dart';
 import 'package:representative/invoice_pdf.dart';
 import 'package:representative/models.dart';
+import 'package:representative/pdf_text.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,18 @@ void main() {
       ),
       expected,
     );
+  });
+
+  test('Arabic invoice title is shaped once in visual order', () {
+    // Logical: سوبر ماركت. Visual PDF order is the second word first,
+    // with each Arabic letter in its contextual presentation form.
+    const expected = '\uFE96\uFEDB\uFEAD\uFE8E\uFEE3 '
+        '\uFEAE\uFE91\uFEEE\uFEB3';
+    final visual = pdfVisualText('سوبر ماركت');
+    expect(visual, expected);
+    expect(visual.codeUnits, expected.codeUnits);
+    expect(visual.contains('\u0631'), isFalse);
+    expect(pdfVisualText('Invoice 42'), 'Invoice 42');
   });
 
   test('invoice PDF is generated with bundled Arabic fonts', () async {

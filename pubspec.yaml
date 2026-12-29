@@ -18,6 +18,10 @@ dependencies:
   # Versions compatible with Flutter 3.24.5 (Dart 3.5).
   printing: 5.14.3
   pdf: 3.11.3
+  # pdf 3.11.3 already uses this compatible Bidi/Arabic implementation.
+  # Declaring it directly lets the invoice use one shaping pass without a
+  # compile-time dart-define or a second Bidi conversion.
+  bidi: 2.0.13
   flutter_local_notifications: 19.0.0
   shared_preferences: 2.3.2
 

@@ -13,6 +13,7 @@ class CartItem {
   final Product product;
   int quantity;
   num get lineTotal => product.price * quantity;
+  bool get isValid => product.id.isNotEmpty;
 }
 
 Map<String, dynamic> asMap(dynamic value) {
@@ -21,19 +22,28 @@ Map<String, dynamic> asMap(dynamic value) {
 }
 
 String errorText(Object error) {
-  if (error is PostgrestException) return error.message;
-  if (error is AuthException) return error.message;
-  if (error is FunctionException) {
+  String message;
+  if (error is PostgrestException) {
+    message = error.message;
+  } else if (error is AuthException) {
+    message = error.message;
+  } else if (error is FunctionException) {
     final details = error.details;
     if (details is Map) {
-      final message = details['error'] ?? details['message'];
-      if (message != null) return message.toString();
+      final value = details['error'] ?? details['message'];
+      message = value == null ? error.message : value.toString();
+    } else if (details != null && details.toString().isNotEmpty) {
+      message = details.toString();
+    } else {
+      message = error.message;
     }
-    if (details != null && details.toString().isNotEmpty) {
-      return details.toString();
-    }
+  } else {
+    message = error.toString();
   }
-  return error.toString();
+  // Keep the user-facing duplicate-customer response exact. The database is
+  // the final guard when two devices submit the same name concurrently.
+  if (message.contains('الاسم موجود')) return 'الاسم موجود';
+  return message;
 }
 
 /// Shared online state. Authorization is enforced by Supabase as well as by
@@ -83,6 +93,22 @@ class AppState extends ChangeNotifier {
     return owner?.pricesEnabled ?? true;
   }
   bool can(String key) => profile?.can(key) ?? false;
+  bool get canAccessProducts =>
+      can(kPermViewProducts) ||
+      can(kPermManageProducts) ||
+      can(kPermCreateOrder) ||
+      can(kPermEditOrders);
+  bool get canAccessCustomers =>
+      can(kPermViewCustomers) ||
+      can(kPermCreateOrder) ||
+      can(kPermEditCustomers) ||
+      can(kPermDeleteCustomers) ||
+      can(kPermEditOrders) ||
+      can(kPermDeleteOrders);
+  bool get canAccessOrders =>
+      can(kPermViewOrders) ||
+      can(kPermEditOrders) ||
+      can(kPermDeleteOrders);
   String get activeName => profile?.displayName ?? '';
 
   String get mainProfileId {
@@ -304,9 +330,9 @@ class AppState extends ChangeNotifier {
       final requests = <Future<void>>[
         _loadMainProfile(),
         if (isMain) _loadSubAccounts(),
-        if (can(kPermViewProducts) || can(kPermCreateOrder)) _loadProducts(),
-        if (can(kPermViewCustomers)) _loadCustomers(),
-        if (can(kPermViewOrders)) _loadOrders(),
+        if (canAccessProducts) _loadProducts(),
+        if (canAccessCustomers) _loadCustomers(),
+        if (canAccessOrders) _loadOrders(),
         if (isMain) _loadNotifications(),
         if (can(kPermViewStats)) _loadStats(),
       ];
@@ -685,17 +711,28 @@ class AppState extends ChangeNotifier {
     required String location,
     required String notes,
     required List<CartItem> items,
+    String? customerId,
   }) async {
     if (!can(kPermCreateOrder)) return 'لا تملك صلاحية إنشاء الفواتير.';
     if (items.isEmpty) return 'أضف مادة واحدة على الأقل إلى الفاتورة.';
     if (items.length > 200) return 'الحد الأقصى 200 مادة في الفاتورة.';
     if (customerName.trim().isEmpty) return 'اسم الزبون مطلوب.';
     if (customerName.trim().length > 200) return 'اسم الزبون طويل جداً.';
+    if (customerId == null &&
+        customers.any(
+          (customer) =>
+              customerNameKey(customer.name) == customerNameKey(customerName),
+        )) {
+      return 'الاسم موجود';
+    }
     for (final item in items) {
+      if (item.product.id.isEmpty) {
+        return 'بعض المواد محذوفة. أعد اختيارها أو احذفها من الفاتورة.';
+      }
       if (item.quantity < 1) return 'الكميات يجب أن تكون أكبر من صفر.';
     }
     try {
-      await db.rpc('create_order', params: <String, dynamic>{
+      await db.rpc('create_order_v2', params: <String, dynamic>{
         'p_customer_name': customerName.trim(),
         'p_customer_phone': phone.trim(),
         'p_customer_location': location.trim(),
@@ -707,6 +744,129 @@ class AppState extends ChangeNotifier {
               'quantity': item.quantity,
             },
         ],
+        'p_customer_id': customerId,
+      });
+      await refreshAll();
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  /// Creates or updates a customer through the transactional RPC. The server
+  /// rejects a normalized name that already exists in this store.
+  Future<String?> saveCustomer({
+    String? id,
+    required String name,
+    required String phone,
+    required String location,
+    required String notes,
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return 'اسم الزبون مطلوب.';
+    if (cleanName.length > 200) return 'اسم الزبون طويل جداً.';
+    if (id == null && !can(kPermCreateOrder)) {
+      return 'لا تملك صلاحية إضافة الزبائن.';
+    }
+    if (id != null && !can(kPermEditCustomers)) {
+      return 'لا تملك صلاحية تعديل الزبائن.';
+    }
+    final key = customerNameKey(cleanName);
+    Customer? current;
+    for (final customer in customers) {
+      if (customer.id == id) {
+        current = customer;
+        break;
+      }
+    }
+    final currentName = current?.name;
+    final keepsCurrentName = currentName != null &&
+        customerNameKey(currentName) == key;
+    final duplicate = !keepsCurrentName && customers.any(
+      (customer) =>
+          customer.id != id && customerNameKey(customer.name) == key,
+    );
+    if (duplicate) return 'الاسم موجود';
+    try {
+      await db.rpc('save_customer', params: <String, dynamic>{
+        'p_customer_id': id,
+        'p_name': cleanName,
+        'p_phone': phone.trim(),
+        'p_location': location.trim(),
+        'p_notes': notes.trim(),
+      });
+      await _loadCustomers();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  /// Deletes a customer and all of that customer's invoices. Stock restored by
+  /// the RPC is transactional with the deletes; invoices are not orphaned.
+  Future<String?> deleteCustomer(String id) async {
+    if (!can(kPermDeleteCustomers)) {
+      return 'لا تملك صلاحية حذف الزبائن.';
+    }
+    try {
+      await db.rpc('delete_customer', params: <String, dynamic>{
+        'p_customer_id': id,
+      });
+      await refreshAll();
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  Future<String?> updateOrder({
+    required String orderId,
+    required String customerName,
+    required String phone,
+    required String location,
+    required String notes,
+    required List<CartItem> items,
+    String? customerId,
+  }) async {
+    if (!can(kPermEditOrders)) return 'لا تملك صلاحية تعديل الفواتير.';
+    if (items.isEmpty) return 'أضف مادة واحدة على الأقل إلى الفاتورة.';
+    if (items.length > 200) return 'الحد الأقصى 200 مادة في الفاتورة.';
+    if (customerName.trim().isEmpty) return 'اسم الزبون مطلوب.';
+    for (final item in items) {
+      if (item.product.id.isEmpty) {
+        return 'بعض المواد محذوفة. أعد اختيارها أو احذفها من الفاتورة.';
+      }
+      if (item.quantity < 1) return 'الكميات يجب أن تكون أكبر من صفر.';
+    }
+    try {
+      await db.rpc('update_order', params: <String, dynamic>{
+        'p_order_id': orderId,
+        'p_customer_name': customerName.trim(),
+        'p_customer_phone': phone.trim(),
+        'p_customer_location': location.trim(),
+        'p_notes': notes.trim(),
+        'p_items': <Map<String, dynamic>>[
+          for (final item in items)
+            <String, dynamic>{
+              'product_id': item.product.id,
+              'quantity': item.quantity,
+            },
+        ],
+        'p_customer_id': customerId,
+      });
+      await refreshAll();
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  Future<String?> deleteOrder(String orderId) async {
+    if (!can(kPermDeleteOrders)) return 'لا تملك صلاحية حذف الفواتير.';
+    try {
+      await db.rpc('delete_order', params: <String, dynamic>{
+        'p_order_id': orderId,
       });
       await refreshAll();
       return null;

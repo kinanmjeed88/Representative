@@ -18,6 +18,11 @@ String fmtDateTime(DateTime? d) {
 
 String normalize(String s) => s.trim().toLowerCase();
 
+/// The database uses the same trimmed, case-insensitive, whitespace-normalized
+/// key when rejecting duplicate customer names inside one store.
+String customerNameKey(String value) =>
+    value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+
 String notificationBodyForDisplay(String body, bool showPrices) {
   if (showPrices) return body;
   return body.replaceAll(RegExp(r'\s*\|\s*المبلغ:[^|]*'), '');

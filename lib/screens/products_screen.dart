@@ -32,16 +32,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Future<void> _add(BuildContext context) async {
-    await showDialog<void>(
+    await showDialog<bool>(
       context: context,
-      builder: (_) => const _ProductFormDialog(),
+      builder: (_) => const ProductFormDialog(),
     );
   }
 
   Future<void> _edit(BuildContext context, Product p) async {
-    await showDialog<void>(
+    await showDialog<bool>(
       context: context,
-      builder: (_) => _ProductFormDialog(existing: p),
+      builder: (_) => ProductFormDialog(existing: p),
     );
   }
 
@@ -183,15 +183,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 }
 
-class _ProductFormDialog extends StatefulWidget {
-  const _ProductFormDialog({this.existing});
+class ProductFormDialog extends StatefulWidget {
+  const ProductFormDialog({this.existing});
   final Product? existing;
 
   @override
-  State<_ProductFormDialog> createState() => _ProductFormDialogState();
+  State<ProductFormDialog> createState() => ProductFormDialogState();
 }
 
-class _ProductFormDialogState extends State<_ProductFormDialog> {
+class ProductFormDialogState extends State<ProductFormDialog> {
   late final TextEditingController _name;
   late final TextEditingController _price;
   late final TextEditingController _unit;
@@ -261,7 +261,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
       });
       return;
     }
-    Navigator.pop(context);
+    Navigator.pop(context, true);
   }
 
   @override

@@ -43,7 +43,9 @@ class _HomeScreenState extends State<HomeScreen> {
         final p = app.profile;
         if (p == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         final can = (String k) => p.can(k);
-        final recent = can(kPermViewOrders) ? app.orders.take(5).toList() : <OrderRow>[];
+        final recent = app.canAccessOrders
+            ? app.orders.take(5).toList()
+            : <OrderRow>[];
         return Scaffold(
           drawer: const AppDrawer(),
           appBar: AppBar(
@@ -93,13 +95,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           floatingActionButton:
-              (can(kPermCreateOrder) ||
-                      can(kPermViewProducts) ||
-                      can(kPermViewCustomers))
+              (can(kPermCreateOrder) || app.canAccessProducts ||
+                      app.canAccessCustomers)
                   ? QuickAddFloatingButton(
                       showInvoice: can(kPermCreateOrder),
-                      showProducts: can(kPermViewProducts),
-                      showCustomer: can(kPermViewCustomers),
+                      showProducts: app.canAccessProducts,
+                      showCustomer: app.canAccessCustomers,
                       onSelected: _openQuickAction,
                     )
                   : null,

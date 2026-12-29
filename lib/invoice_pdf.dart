@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import 'bundled_font.dart';
 import 'models.dart';
+import 'pdf_text.dart';
 import 'utils.dart';
 
 /// The PDF Table widget lays its children out from left to right even when the
@@ -47,9 +48,13 @@ Future<Uint8List> buildInvoicePdf({
     bool isBold = false,
     pw.TextAlign align = pw.TextAlign.right,
   }) {
+    final visualValue = pdfVisualText(value.isEmpty ? '—' : value);
     return pw.Text(
-      value.isEmpty ? '—' : value,
-      textDirection: pw.TextDirection.rtl,
+      visualValue,
+      // pdfVisualText has already shaped and ordered the run. Setting LTR
+      // here prevents dart_pdf from applying Bidi/Arabic conversion a second
+      // time; the page remains RTL for its row/table layout.
+      textDirection: pw.TextDirection.ltr,
       textAlign: align,
       style: pw.TextStyle(
         fontSize: size,

@@ -6,10 +6,12 @@ import 'package:printing/printing.dart';
 
 import '../app_navigation.dart';
 import '../app_state.dart';
+import '../config.dart';
 import '../invoice_pdf.dart';
 import '../models.dart';
 import '../utils.dart';
 import '../widgets.dart';
+import 'new_order_screen.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({super.key, required this.order});
@@ -57,6 +59,72 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       creatorName: app.displayCreator(order),
       showPrices: app.pricesEnabled,
     );
+  }
+
+  Future<void> _edit(OrderRow order) async {
+    final app = AppState.instance;
+    if (_loading) await _load();
+    if (_loadError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_loadError!)),
+      );
+      return;
+    }
+    final current = app.orders.firstWhere(
+      (item) => item.id == order.id,
+      orElse: () => order,
+    );
+    Customer? customer;
+    for (final item in app.customers) {
+      if (item.id == current.customerId) {
+        customer = item;
+        break;
+      }
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NewOrderScreen(
+          order: current,
+          customer: customer,
+          initialItems: List<OrderItem>.from(_items),
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
+  Future<void> _delete(OrderRow order) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('حذف الفاتورة #${order.orderNumber}'),
+        content: const Text(
+          'سيتم حذف الفاتورة وموادها نهائياً وإعادة الكميات إلى المخزون. '
+          'لا يمكن التراجع عن هذا الإجراء.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('حذف الفاتورة'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final error = await AppState.instance.deleteOrder(order.id);
+    if (!mounted) return;
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+      return;
+    }
+    if (Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
   Future<void> _runPdfAction(OrderRow order, bool print) async {
@@ -118,6 +186,35 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           ],
         ),
         actions: <Widget>[
+          if (app.can(kPermEditOrders) || app.can(kPermDeleteOrders))
+            PopupMenuButton<String>(
+              tooltip: 'إجراءات الفاتورة',
+              onSelected: (action) {
+                if (action == 'edit') {
+                  _edit(o);
+                } else if (action == 'delete') {
+                  _delete(o);
+                }
+              },
+              itemBuilder: (_) => <PopupMenuEntry<String>>[
+                if (app.can(kPermEditOrders))
+                  const PopupMenuItem<String>(
+                    value: 'edit',
+                    child: ListTile(
+                      leading: Icon(Icons.edit),
+                      title: Text('تعديل الفاتورة'),
+                    ),
+                  ),
+                if (app.can(kPermDeleteOrders))
+                  const PopupMenuItem<String>(
+                    value: 'delete',
+                    child: ListTile(
+                      leading: Icon(Icons.delete, color: Colors.red),
+                      title: Text('حذف الفاتورة'),
+                    ),
+                  ),
+              ],
+            ),
           if (app.isMain)
             PopupMenuButton<String>(
               tooltip: 'تغيير الحالة',

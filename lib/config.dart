@@ -13,6 +13,10 @@ const String kPermManageProducts = 'can_manage_products';
 const String kPermViewCustomers = 'can_view_customers';
 const String kPermViewStats = 'can_view_stats';
 const String kPermViewOrders = 'can_view_orders';
+const String kPermEditCustomers = 'can_edit_customers';
+const String kPermDeleteCustomers = 'can_delete_customers';
+const String kPermEditOrders = 'can_edit_orders';
+const String kPermDeleteOrders = 'can_delete_orders';
 
 const List<String> kAllPermissionKeys = <String>[
   kPermCreateOrder,
@@ -21,6 +25,10 @@ const List<String> kAllPermissionKeys = <String>[
   kPermViewCustomers,
   kPermViewStats,
   kPermViewOrders,
+  kPermEditCustomers,
+  kPermDeleteCustomers,
+  kPermEditOrders,
+  kPermDeleteOrders,
 ];
 
 const Map<String, String> kPermissionLabels = <String, String>{
@@ -30,6 +38,10 @@ const Map<String, String> kPermissionLabels = <String, String>{
   kPermViewCustomers: 'عرض الزبائن وفواتيرهم',
   kPermViewStats: 'عرض الإحصائيات',
   kPermViewOrders: 'عرض جميع الفواتير',
+  kPermEditCustomers: 'تعديل الزبائن',
+  kPermDeleteCustomers: 'حذف الزبائن وفواتيرهم',
+  kPermEditOrders: 'تعديل الفواتير',
+  kPermDeleteOrders: 'حذف الفواتير',
 };
 
 const Map<String, bool> kDefaultSecondaryPermissions = <String, bool>{
@@ -39,6 +51,10 @@ const Map<String, bool> kDefaultSecondaryPermissions = <String, bool>{
   kPermViewCustomers: true,
   kPermViewStats: false,
   kPermViewOrders: true,
+  kPermEditCustomers: false,
+  kPermDeleteCustomers: false,
+  kPermEditOrders: false,
+  kPermDeleteOrders: false,
 };
 
 const Map<String, bool> kMainPermissions = <String, bool>{
@@ -48,4 +64,8 @@ const Map<String, bool> kMainPermissions = <String, bool>{
   kPermViewCustomers: true,
   kPermViewStats: true,
   kPermViewOrders: true,
+  kPermEditCustomers: true,
+  kPermDeleteCustomers: true,
+  kPermEditOrders: true,
+  kPermDeleteOrders: true,
 };
