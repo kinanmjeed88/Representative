@@ -269,15 +269,14 @@ class ActionTile extends StatelessWidget {
   }
 }
 
-/// A small, fixed-size action for the top bar. The badge is positioned over
-/// the button so it never changes the button's footprint or its alignment.
+/// A small, fixed-size, container-free action for the top bar. The badge is
+/// positioned over the button so it never changes its footprint or alignment.
 class TopBarActionButton extends StatelessWidget {
   const TopBarActionButton({
     super.key,
     required this.tooltip,
     required this.onPressed,
-    this.icon,
-    this.iconAsset,
+    required this.icon,
     this.iconColor,
     this.badge = 0,
   });
@@ -286,38 +285,15 @@ class TopBarActionButton extends StatelessWidget {
 
   final String tooltip;
   final VoidCallback onPressed;
-  final IconData? icon;
-  final String? iconAsset;
+  final IconData icon;
   final Color? iconColor;
   final int badge;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final foreground = iconColor ?? scheme.onPrimaryContainer;
-    final Widget content;
-    if (iconAsset != null) {
-      content = ColorFiltered(
-        colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
-        child: Image.asset(
-          iconAsset!,
-          width: 20,
-          height: 20,
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => Icon(
-            icon ?? Icons.circle_outlined,
-            size: 20,
-            color: foreground,
-          ),
-        ),
-      );
-    } else {
-      content = Icon(
-        icon ?? Icons.circle_outlined,
-        size: 20,
-        color: foreground,
-      );
-    }
+    final foreground = iconColor ?? scheme.onSurfaceVariant;
+    final content = Icon(icon, size: 20, color: foreground);
 
     return SizedBox(
       width: buttonSize,
@@ -331,15 +307,12 @@ class TopBarActionButton extends StatelessWidget {
             iconSize: 20,
             padding: EdgeInsets.zero,
             style: IconButton.styleFrom(
-              backgroundColor: scheme.primaryContainer,
+              backgroundColor: Colors.transparent,
               foregroundColor: foreground,
               minimumSize: const Size(buttonSize, buttonSize),
               maximumSize: const Size(buttonSize, buttonSize),
               padding: EdgeInsets.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
             ),
             icon: content,
           ),

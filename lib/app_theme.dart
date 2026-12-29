@@ -83,8 +83,7 @@ ThemeData buildAppTheme(Brightness brightness) {
 }
 
 /// A compact sun/moon button for the top bar, or a labelled button in Settings.
-/// Google's official Material Rounded icons are bundled locally; there is no
-/// network dependency or runtime icon-font lookup.
+/// Both variants use Flutter's Material Icons, like the rest of the interface.
 class ThemeModeToggle extends StatelessWidget {
   const ThemeModeToggle({super.key, this.showLabel = false});
 
@@ -99,27 +98,12 @@ class ThemeModeToggle extends StatelessWidget {
         final brightness = Theme.of(context).brightness;
         final dark = controller.isDarkFor(brightness);
         final scheme = Theme.of(context).colorScheme;
-        final iconAsset = dark
-            ? 'assets/icons/theme_light.png'
-            : 'assets/icons/theme_dark.png';
-        final icon = ColorFiltered(
-          colorFilter: ColorFilter.mode(
-            showLabel ? scheme.onSecondaryContainer : scheme.onPrimaryContainer,
-            BlendMode.srcIn,
-          ),
-          child: Image.asset(
-            iconAsset,
-            width: 20,
-            height: 20,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => Icon(
-              dark ? Icons.light_mode : Icons.dark_mode,
-              size: 20,
-              color: showLabel
-                  ? scheme.onSecondaryContainer
-                  : scheme.onPrimaryContainer,
-            ),
-          ),
+        final icon = Icon(
+          dark ? Icons.light_mode : Icons.dark_mode,
+          size: 20,
+          color: showLabel
+              ? scheme.onSecondaryContainer
+              : scheme.onSurfaceVariant,
         );
         final onPressed = () => controller.toggle(currentBrightness: brightness);
         final label = Text(dark ? 'الوضع النهاري' : 'الوضع الليلي');
@@ -137,8 +121,7 @@ class ThemeModeToggle extends StatelessWidget {
           tooltip: dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي',
           onPressed: onPressed,
           icon: dark ? Icons.light_mode : Icons.dark_mode,
-          iconAsset: iconAsset,
-          iconColor: scheme.onPrimaryContainer,
+          iconColor: scheme.onSurfaceVariant,
         );
       },
     );

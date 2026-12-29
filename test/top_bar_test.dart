@@ -57,6 +57,20 @@ void main() {
     expect(tester.getSize(notificationButton), const Size(36, 36));
     expect(tester.getSize(themeButton), const Size(36, 36));
     expect(find.text('7'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(notificationKey),
+        matching: find.byType(Image),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(themeKey),
+        matching: find.byType(Image),
+      ),
+      findsNothing,
+    );
 
     await tester.tap(notificationButton);
     expect(notificationsOpened, 1);
@@ -95,6 +109,20 @@ void main() {
     expect(find.text('فاتورة'), findsOneWidget);
     expect(find.text('مواد'), findsOneWidget);
     expect(find.text('زبون'), findsOneWidget);
+    for (final option in <Finder>[invoice, products, customer]) {
+      expect(
+        find.descendant(of: option, matching: find.byType(Icon)),
+        findsNothing,
+      );
+      expect(tester.getSize(option).width, lessThan(150));
+    }
+    expect(
+      find.descendant(
+        of: find.byType(QuickAddFloatingButton),
+        matching: find.byType(FloatingActionButton),
+      ),
+      findsNothing,
+    );
     expect(tester.getTopLeft(invoice).dy,
         lessThan(tester.getTopLeft(products).dy));
     expect(tester.getTopLeft(products).dy,

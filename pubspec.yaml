@@ -37,6 +37,4 @@ flutter:
     # Explicit entries keep the Windows asset manifest deterministic.
     - assets/fonts/Amiri-Regular.ttf
     - assets/fonts/Amiri-Bold.ttf
-    - assets/icons/theme_light.png
-    - assets/icons/theme_dark.png
     - assets/images/store_icon.png

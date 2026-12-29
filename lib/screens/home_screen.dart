@@ -76,8 +76,6 @@ class _HomeScreenState extends State<HomeScreen> {
             leading: const AppMenuButton(),
             title: Row(
               children: <Widget>[
-                const StoreLogo(size: 38),
-                const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

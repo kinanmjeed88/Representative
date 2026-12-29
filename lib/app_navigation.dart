@@ -179,28 +179,28 @@ class AppDrawer extends StatelessWidget {
                   if (can(kPermCreateOrder))
                     _tile(
                       context,
-                      icon: Icons.receipt,
+                      icon: Icons.receipt_long,
                       label: 'فاتورة جديدة',
                       onTap: () => openAppRoute(context, AppRoutes.newOrder),
                     ),
                   if (can(kPermViewCustomers))
                     _tile(
                       context,
-                      icon: Icons.people,
+                      icon: Icons.person_add_alt_1_outlined,
                       label: 'الزبائن',
                       onTap: () => openAppRoute(context, AppRoutes.customers),
                     ),
                   if (can(kPermViewOrders))
                     _tile(
                       context,
-                      icon: Icons.list_alt,
+                      icon: Icons.receipt_long,
                       label: 'الفواتير',
                       onTap: () => openAppRoute(context, AppRoutes.orders),
                     ),
                   if (can(kPermViewProducts))
                     _tile(
                       context,
-                      icon: Icons.inventory,
+                      icon: Icons.inventory_2_outlined,
                       label: 'المواد',
                       onTap: () => openAppRoute(context, AppRoutes.products),
                     ),
@@ -213,7 +213,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                     _tile(
                       context,
-                      icon: Icons.notifications,
+                      icon: Icons.notifications_none,
                       label: 'الإشعارات',
                       onTap: () => openAppRoute(
                         context,
