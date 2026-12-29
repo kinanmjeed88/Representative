@@ -24,16 +24,13 @@ jobs:
           flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.log 2>&1
           status=$?
           cat analyze.log
+          {
+            echo '### Flutter analyze'
+            echo '```text'
+            cat analyze.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           exit $status
-      - name: Post analyzer diagnostics
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          if [ -n "$PR_NUMBER" ]; then
-            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file analyze.log
-          fi
 
   android:
     name: Android APK
@@ -47,7 +44,20 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter build apk --release
+      - name: Build APK with diagnostics
+        shell: bash
+        run: |
+          set +e
+          flutter build apk --release > build.log 2>&1
+          status=$?
+          cat build.log
+          {
+            echo '### Flutter build apk'
+            echo '```text'
+            cat build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
@@ -66,7 +76,20 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter build windows --release
+      - name: Build Windows with diagnostics
+        shell: bash
+        run: |
+          set +e
+          flutter build windows --release > build.log 2>&1
+          status=$?
+          cat build.log
+          {
+            echo '### Flutter build windows'
+            echo '```text'
+            cat build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
       - uses: actions/upload-artifact@v4
         with:
           name: windows-build
