@@ -1,4 +1,5 @@
 name: Temporary Supabase integration check
+# Re-run this temporary workflow after deploying account-manager version 3.
 on:
   push:
     branches: [arena/5f098bd7-representative]
