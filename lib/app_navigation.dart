@@ -23,8 +23,8 @@ class AppMenuButton extends StatelessWidget {
   }
 }
 
-/// Explicit Back button for every child page. maybePop also respects PopScope
-/// and works for both direct and named routes.
+/// Explicit Back button for every child page. It works for both direct and
+/// named routes and leaves the root Home page without a dead Back button.
 class AppBackButton extends StatelessWidget {
   const AppBackButton({super.key});
 
@@ -32,7 +32,8 @@ class AppBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return BackButton(
       onPressed: () {
-        Navigator.of(context).maybePop();
+        final navigator = Navigator.of(context);
+        if (navigator.canPop()) navigator.pop();
       },
     );
   }
