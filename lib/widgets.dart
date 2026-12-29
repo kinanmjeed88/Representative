@@ -58,6 +58,10 @@ class StatCard extends StatelessWidget {
   final String? subtitle;
 
   static const double cardHeight = 76;
+  // Material 3's inherited line heights overflow this fixed-height card when
+  // the statistics fonts are enlarged. Compact line heights keep all three
+  // lines visible without changing the card, padding, or Row dimensions.
+  static const double _textHeight = 1.25;
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +97,7 @@ class StatCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                             fontSize: 13,
+                            height: _textHeight,
                           ),
                     ),
                     const SizedBox(height: 1),
@@ -103,7 +108,11 @@ class StatCard extends StatelessWidget {
                       style: Theme.of(context)
                           .textTheme
                           .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+                          ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 20,
+                            height: _textHeight,
+                          ),
                     ),
                     if (subtitle != null) ...<Widget>[
                       const SizedBox(height: 1),
@@ -114,7 +123,7 @@ class StatCard extends StatelessWidget {
                         style: Theme.of(context)
                             .textTheme
                             .labelSmall
-                            ?.copyWith(fontSize: 12),
+                            ?.copyWith(fontSize: 12, height: _textHeight),
                       ),
                     ],
                   ],
