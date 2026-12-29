@@ -204,13 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 // ---------- الأزرار ----------
                 const SectionHeader('الإجراءات'),
-                GridView.count(
-                  crossAxisCount: 3,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.95,
+                ActionGrid(
                   children: <Widget>[
                     if (can(kPermCreateOrder))
                       ActionTile(

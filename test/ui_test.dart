@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:representative/notification_service.dart';
+import 'package:representative/widgets.dart';
+
+void main() {
+  test('notification IDs are stable and valid native integers', () {
+    final first = NotificationService.idFor('notification-uuid');
+    expect(NotificationService.idFor('notification-uuid'), first);
+    expect(first, greaterThan(0));
+    expect(first, lessThanOrEqualTo(2147483647));
+    expect(NotificationService.idFor('another-id'), isNot(first));
+  });
+
+  testWidgets('statistics and action containers keep their content visible',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  const Expanded(
+                    child: StatCard(
+                      label: 'طلبات اليوم',
+                      value: '4',
+                      icon: Icons.today,
+                      subtitle: '1,200 د.ع',
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: StatCard(
+                      label: 'الأسبوع',
+                      value: '8',
+                      icon: Icons.date_range,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: 120,
+                height: 164,
+                child: ActionTile(
+                  icon: Icons.notifications,
+                  label: 'الحسابات الثانوية والإشعارات',
+                  badge: 120,
+                  onTap: () {},
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final cards = find.byType(Card);
+    expect(tester.getSize(cards.at(0)).height,
+        tester.getSize(cards.at(1)).height);
+    expect(tester.takeException(), isNull);
+  });
+}

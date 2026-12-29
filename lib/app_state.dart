@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
 import 'models.dart';
+import 'notification_service.dart';
 import 'utils.dart';
 
 class CartItem {
@@ -73,6 +74,8 @@ class AppState extends ChangeNotifier {
   Timer? _pollingTimer;
   Timer? _refreshDebounce;
   bool _refreshAgain = false;
+  final Set<String> _knownNotificationIds = <String>{};
+  String? _notificationProfileId;
 
   bool get isMain => profile?.isMain ?? false;
   bool can(String key) => profile?.can(key) ?? false;
@@ -208,6 +211,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> _afterSignIn() async {
     mainProfile = isMain ? profile : null;
+    if (isMain) {
+      unawaited(NotificationService.requestPermission());
+    }
     await refreshAll();
     _startRealtime();
     notifyListeners();
@@ -237,6 +243,8 @@ class AppState extends ChangeNotifier {
     customers = <Customer>[];
     orders = <OrderRow>[];
     notifications = <AppNotification>[];
+    _knownNotificationIds.clear();
+    _notificationProfileId = null;
     for (final key in _statCounts.keys) {
       _statCounts[key] = 0;
       _statTotals[key] = 0;
@@ -355,19 +363,49 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _loadNotifications() async {
-    if (!isMain || mainProfileId.isEmpty) {
+    final ownerId = mainProfileId;
+    if (!isMain || ownerId.isEmpty) {
       notifications = <AppNotification>[];
+      _knownNotificationIds.clear();
+      _notificationProfileId = null;
       return;
     }
     final result = await db
         .from('notifications')
         .select('*')
-        .eq('user_id', mainProfileId)
+        .eq('user_id', ownerId)
         .order('created_at', ascending: false)
         .limit(200);
-    notifications = <AppNotification>[
+    final loaded = <AppNotification>[
       for (final row in result) AppNotification.fromMap(asMap(row)),
     ];
+    notifications = loaded;
+
+    if (_notificationProfileId != ownerId) {
+      // Existing rows are history, not new arrivals. Do not make a sound for
+      // every unread notification when the app opens or a session is restored.
+      _knownNotificationIds
+        ..clear()
+        ..addAll(loaded.map((notification) => notification.id));
+      _notificationProfileId = ownerId;
+      return;
+    }
+
+    final arrivals = loaded
+        .where((notification) =>
+            !notification.isRead &&
+            !_knownNotificationIds.contains(notification.id))
+        .toList();
+    _knownNotificationIds.addAll(
+      loaded.map((notification) => notification.id),
+    );
+    for (final notification in arrivals) {
+      await NotificationService.show(
+        notificationId: notification.id,
+        title: notification.title,
+        body: notification.body,
+      );
+    }
   }
 
   Future<void> _loadStats() async {
@@ -447,7 +485,25 @@ class AppState extends ChangeNotifier {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'notifications',
-          callback: (_) => _scheduleRefresh(),
+          callback: (payload) {
+            _scheduleRefresh();
+            final record = payload.newRecord;
+            if (record.isEmpty || !isMain) return;
+            final notification = AppNotification.fromMap(asMap(record));
+            if (notification.userId != mainProfileId ||
+                notification.isRead ||
+                _knownNotificationIds.contains(notification.id)) {
+              return;
+            }
+            _knownNotificationIds.add(notification.id);
+            unawaited(
+              NotificationService.show(
+                notificationId: notification.id,
+                title: notification.title,
+                body: notification.body,
+              ),
+            );
+          },
         )
         ..onPostgresChanges(
           event: PostgresChangeEvent.all,
