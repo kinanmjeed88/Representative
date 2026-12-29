@@ -39,6 +39,7 @@ jobs:
           expect_code() {
             if [[ "$HTTP_CODE" != "$1" ]]; then
               echo "Expected HTTP $1 but got $HTTP_CODE: $RESPONSE_BODY" >&2
+              echo "::error::Unexpected HTTP ${HTTP_CODE}: ${RESPONSE_BODY}"
               exit 1
             fi
           }
@@ -85,6 +86,7 @@ jobs:
           secondary_id="$(jq -r '.id // .user.id // empty' <<<"$RESPONSE_BODY")"
           if [[ -z "$secondary_id" ]]; then
             echo "Could not create secondary: $RESPONSE_BODY" >&2
+            echo "::error::Could not create secondary: ${RESPONSE_BODY}"
             exit 1
           fi
           echo "SECONDARY_CREATED $secondary_id $secondary_email"
