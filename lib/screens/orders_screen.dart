@@ -1,0 +1,91 @@
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../utils.dart';
+import '../widgets.dart';
+import 'order_detail_screen.dart';
+
+class OrdersScreen extends StatefulWidget {
+  const OrdersScreen({super.key});
+
+  @override
+  State<OrdersScreen> createState() => _OrdersScreenState();
+}
+
+class _OrdersScreenState extends State<OrdersScreen> {
+  final TextEditingController _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppState.instance;
+    final q = normalize(_search.text);
+    return Scaffold(
+      appBar: AppBar(title: const Text('جميع الفواتير')),
+      body: ListenableBuilder(
+        listenable: app,
+        builder: (context, _) {
+          final list = app.orders
+              .where((o) =>
+                  q.isEmpty ||
+                  normalize(o.customerName).contains(q) ||
+                  '${o.orderNumber}'.contains(q))
+              .toList();
+          return Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'بحث باسم الزبون أو رقم الفاتورة',
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: list.isEmpty
+                    ? const EmptyState(icon: Icons.receipt, message: 'لا توجد فواتير')
+                    : ListView.builder(
+                        itemCount: list.length,
+                        itemBuilder: (context, i) {
+                          final o = list[i];
+                          final creator = app.creatorName(o.createdBy);
+                          return Card(
+                            elevation: 0,
+                            color: Theme.of(context).colorScheme.surfaceVariant,
+                            child: ListTile(
+                              leading: CircleAvatar(child: Text('${o.orderNumber}')),
+                              title: Text(o.customerName),
+                              subtitle: Text(
+                                '${fmtDateTime(o.createdAt)} • ${statusLabel(o.status)}'
+                                '${creator != null ? ' • $creator' : ''}',
+                              ),
+                              trailing: Text(
+                                fmtMoney(o.total),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => OrderDetailScreen(order: o),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
