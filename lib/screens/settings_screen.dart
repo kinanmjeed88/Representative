@@ -36,7 +36,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListenableBuilder(
         listenable: app,
         builder: (context, _) {
-          final dark = AppThemeController.instance.isDark;
+          final dark = AppThemeController.instance.isDarkFor(
+            Theme.of(context).brightness,
+          );
           return ListView(
             padding: const EdgeInsets.all(16),
             children: <Widget>[

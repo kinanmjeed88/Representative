@@ -103,6 +103,14 @@ install(CODE "
 install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
   DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" COMPONENT Runtime)
 
+# Keep a second, deterministic copy of source assets beside the runner. The
+# Dart font loader uses this only if the Flutter asset manifest cannot resolve
+# a file in a Windows release bundle.
+set(APP_SOURCE_ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../assets/")
+install(DIRECTORY "${APP_SOURCE_ASSETS_DIR}"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/${FLUTTER_ASSET_DIR_NAME}/assets"
+  COMPONENT Runtime)
+
 # Install the AOT library on non-Debug builds only.
 install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   CONFIGURATIONS Profile;Release

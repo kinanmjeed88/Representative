@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 import '../app_navigation.dart';
@@ -67,7 +68,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       if (print) {
         // The generated document is already A4; the native print dialog can
         // preview it before sending it to the selected printer.
-        await Printing.layoutPdf(onLayout: (_) async => bytes);
+        await Printing.layoutPdf(
+          name: 'invoice_${order.orderNumber}',
+          format: PdfPageFormat.a4,
+          dynamicLayout: false,
+          onLayout: (_) async => bytes,
+        );
       } else {
         // Opens the platform share/save sheet with the actual PDF bytes.
         await Printing.sharePdf(bytes: bytes, filename: filename);

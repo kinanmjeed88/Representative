@@ -1,9 +1,25 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:representative/bundled_font.dart';
 import 'package:representative/invoice_pdf.dart';
 import 'package:representative/models.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Windows font fallback uses the runner asset directory', () {
+    final slash = String.fromCharCode(92);
+    final executable = 'C:${slash}runner${slash}representative.exe';
+    final expected = 'C:${slash}runner${slash}data${slash}flutter_assets'
+        '${slash}assets${slash}fonts${slash}Amiri-Regular.ttf';
+    expect(
+      windowsBundledAssetPath(
+        executable,
+        'assets/fonts/Amiri-Regular.ttf',
+        separator: slash,
+      ),
+      expected,
+    );
+  });
 
   test('invoice PDF is generated with bundled Arabic fonts', () async {
     final order = OrderRow(

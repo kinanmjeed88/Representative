@@ -269,6 +269,142 @@ class ActionTile extends StatelessWidget {
   }
 }
 
+/// A small, fixed-size action for the top bar. The badge is positioned over
+/// the button so it never changes the button's footprint or its alignment.
+class TopBarActionButton extends StatelessWidget {
+  const TopBarActionButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    this.icon,
+    this.iconAsset,
+    this.iconColor,
+    this.badge = 0,
+  });
+
+  static const double buttonSize = 36;
+
+  final String tooltip;
+  final VoidCallback onPressed;
+  final IconData? icon;
+  final String? iconAsset;
+  final Color? iconColor;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = iconColor ?? scheme.onPrimaryContainer;
+    final Widget content;
+    if (iconAsset != null) {
+      content = ColorFiltered(
+        colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
+        child: Image.asset(
+          iconAsset!,
+          width: 20,
+          height: 20,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => Icon(
+            icon ?? Icons.circle_outlined,
+            size: 20,
+            color: foreground,
+          ),
+        ),
+      );
+    } else {
+      content = Icon(
+        icon ?? Icons.circle_outlined,
+        size: 20,
+        color: foreground,
+      );
+    }
+
+    return SizedBox(
+      width: buttonSize,
+      height: buttonSize,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          IconButton(
+            tooltip: tooltip,
+            onPressed: onPressed,
+            iconSize: 20,
+            padding: EdgeInsets.zero,
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.primaryContainer,
+              foregroundColor: foreground,
+              minimumSize: const Size(buttonSize, buttonSize),
+              maximumSize: const Size(buttonSize, buttonSize),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: content,
+          ),
+          if (badge > 0)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Container(
+                key: ValueKey<int>('top-bar-badge-$badge'),
+                constraints: const BoxConstraints(
+                  minWidth: 18,
+                  minHeight: 18,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 3,
+                  vertical: 1,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.error,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: scheme.surface, width: 1),
+                ),
+                child: Text(
+                  '$badge',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: scheme.onError,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Top-bar notifications action with the unread count from AppState.
+class NotificationTopBarButton extends StatelessWidget {
+  const NotificationTopBarButton({
+    super.key,
+    required this.unreadCount,
+    required this.onPressed,
+  });
+
+  final int unreadCount;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TopBarActionButton(
+      key: const ValueKey<String>('notifications-button'),
+      tooltip: unreadCount == 0
+          ? 'الإشعارات'
+          : 'الإشعارات — $unreadCount غير مقروءة',
+      icon: Icons.notifications_none,
+      badge: unreadCount,
+      onPressed: onPressed,
+    );
+  }
+}
+
 class ActionGrid extends StatelessWidget {
   const ActionGrid({super.key, required this.children});
   final List<Widget> children;

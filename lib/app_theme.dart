@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'widgets.dart';
+
 /// Persists the selected appearance without coupling it to a user account.
 /// The server remains responsible for store-wide business settings such as
 /// price visibility.
@@ -17,6 +19,13 @@ class AppThemeController extends ChangeNotifier {
 
   ThemeMode get mode => _mode;
   bool get isDark => _mode == ThemeMode.dark;
+
+  /// Resolves `system` using the brightness of the actual MaterialApp theme.
+  /// This is important for the first tap: a system-dark device must switch to
+  /// light mode rather than appearing to do nothing.
+  bool isDarkFor(Brightness brightness) =>
+      _mode == ThemeMode.dark ||
+      (_mode == ThemeMode.system && brightness == Brightness.dark);
 
   Future<void> load() async {
     if (_loaded) return;
@@ -44,8 +53,11 @@ class AppThemeController extends ChangeNotifier {
     }
   }
 
-  void toggle() {
-    unawaited(setMode(_mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark));
+  void toggle({Brightness? currentBrightness}) {
+    final brightness = currentBrightness ??
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    final dark = isDarkFor(brightness);
+    unawaited(setMode(dark ? ThemeMode.light : ThemeMode.dark));
   }
 }
 
@@ -71,6 +83,8 @@ ThemeData buildAppTheme(Brightness brightness) {
 }
 
 /// A compact sun/moon button for the top bar, or a labelled button in Settings.
+/// Google's official Material Rounded icons are bundled locally; there is no
+/// network dependency or runtime icon-font lookup.
 class ThemeModeToggle extends StatelessWidget {
   const ThemeModeToggle({super.key, this.showLabel = false});
 
@@ -81,39 +95,51 @@ class ThemeModeToggle extends StatelessWidget {
     return ListenableBuilder(
       listenable: AppThemeController.instance,
       builder: (context, _) {
-        final dark = AppThemeController.instance.isDark;
-    final icon = Icon(
-      dark ? Icons.light_mode : Icons.dark_mode,
-      key: ValueKey<bool>(dark),
-    );
-    final label = Text(dark ? 'الوضع النهاري' : 'الوضع الليلي');
-    final onPressed = AppThemeController.instance.toggle;
+        final controller = AppThemeController.instance;
+        final brightness = Theme.of(context).brightness;
+        final dark = controller.isDarkFor(brightness);
+        final scheme = Theme.of(context).colorScheme;
+        final iconAsset = dark
+            ? 'assets/icons/theme_light.png'
+            : 'assets/icons/theme_dark.png';
+        final icon = ColorFiltered(
+          colorFilter: ColorFilter.mode(
+            showLabel ? scheme.onSecondaryContainer : scheme.onPrimaryContainer,
+            BlendMode.srcIn,
+          ),
+          child: Image.asset(
+            iconAsset,
+            width: 20,
+            height: 20,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => Icon(
+              dark ? Icons.light_mode : Icons.dark_mode,
+              size: 20,
+              color: showLabel
+                  ? scheme.onSecondaryContainer
+                  : scheme.onPrimaryContainer,
+            ),
+          ),
+        );
+        final onPressed = () => controller.toggle(currentBrightness: brightness);
+        final label = Text(dark ? 'الوضع النهاري' : 'الوضع الليلي');
 
-    if (showLabel) {
-      return FilledButton.tonalIcon(
-        onPressed: onPressed,
-        icon: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          child: icon,
-        ),
-        label: label,
-      );
-    }
+        if (showLabel) {
+          return FilledButton.tonalIcon(
+            onPressed: onPressed,
+            icon: icon,
+            label: label,
+          );
+        }
 
-    final scheme = Theme.of(context).colorScheme;
-    return IconButton(
-      tooltip: dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي',
-      onPressed: onPressed,
-      iconSize: 22,
-      style: IconButton.styleFrom(
-        backgroundColor: scheme.primaryContainer,
-        foregroundColor: scheme.onPrimaryContainer,
-      ),
-        icon: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          child: icon,
-        ),
-      );
+        return TopBarActionButton(
+          key: const ValueKey<String>('theme-mode-button'),
+          tooltip: dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي',
+          onPressed: onPressed,
+          icon: dark ? Icons.light_mode : Icons.dark_mode,
+          iconAsset: iconAsset,
+          iconColor: scheme.onPrimaryContainer,
+        );
       },
     );
   }

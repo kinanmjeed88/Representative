@@ -1,7 +1,7 @@
-import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'bundled_font.dart';
 import 'models.dart';
 import 'utils.dart';
 
@@ -30,10 +30,10 @@ Future<Uint8List> buildInvoicePdf({
   bool showPrices = true,
 }) async {
   final regular = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Amiri-Regular.ttf'),
+    await loadBundledFont('assets/fonts/Amiri-Regular.ttf'),
   );
   final bold = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/Amiri-Bold.ttf'),
+    await loadBundledFont('assets/fonts/Amiri-Bold.ttf'),
   );
   final document = pw.Document(
     theme: pw.ThemeData.withFont(base: regular, bold: bold),

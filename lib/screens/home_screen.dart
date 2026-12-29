@@ -6,6 +6,7 @@ import '../app_theme.dart';
 import '../config.dart';
 import '../models.dart';
 import '../navigation.dart';
+import '../quick_actions.dart';
 import '../utils.dart';
 import '../widgets.dart';
 
@@ -47,6 +48,15 @@ class _HomeScreenState extends State<HomeScreen> {
     } finally {
       if (mounted) setState(() => _loadingTop = false);
     }
+  }
+
+  void _openQuickAction(QuickAddAction action) {
+    const routes = <QuickAddAction, String>{
+      QuickAddAction.invoice: AppRoutes.newOrder,
+      QuickAddAction.products: AppRoutes.products,
+      QuickAddAction.customer: AppRoutes.customers,
+    };
+    Navigator.of(context).pushNamed(routes[action]!);
   }
 
   @override
@@ -92,8 +102,29 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            actions: const <Widget>[ThemeModeToggle()],
+            actions: <Widget>[
+              if (app.isMain)
+                NotificationTopBarButton(
+                  unreadCount: app.unreadNotifications,
+                  onPressed: () => Navigator.of(context).pushNamed(
+                    AppRoutes.notifications,
+                  ),
+                ),
+              const ThemeModeToggle(),
+            ],
           ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton:
+              (can(kPermCreateOrder) ||
+                      can(kPermViewProducts) ||
+                      can(kPermViewCustomers))
+                  ? QuickAddFloatingButton(
+                      showInvoice: can(kPermCreateOrder),
+                      showProducts: can(kPermViewProducts),
+                      showCustomer: can(kPermViewCustomers),
+                      onSelected: _openQuickAction,
+                    )
+                  : null,
           body: RefreshIndicator(
             onRefresh: app.refreshAll,
             child: ListView(
