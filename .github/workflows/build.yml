@@ -69,6 +69,10 @@ jobs:
   diagnose:
     name: Temporary diagnostics
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+      actions: write
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
@@ -93,12 +97,20 @@ jobs:
           set +e
           flutter build apk --release > /tmp/representative-android.log 2>&1
           echo "android_exit=$?"
-      - uses: actions/upload-artifact@v6
+      - name: Publish captured logs as annotations
         if: always()
-        with:
-          name: representative-diagnostic-logs
-          path: |
-            /tmp/representative-analyze.log
-            /tmp/representative-test.log
-            /tmp/representative-android.log
-          if-no-files-found: warn
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for filename in (
+              '/tmp/representative-analyze.log',
+              '/tmp/representative-test.log',
+              '/tmp/representative-android.log',
+          ):
+              path = Path(filename)
+              text = path.read_text(errors='replace') if path.exists() else 'missing'
+              if len(text) > 18000:
+                  text = text[-18000:]
+              text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print(f'::error ::===== {path.name} =====%0A{text}')
+          PY
