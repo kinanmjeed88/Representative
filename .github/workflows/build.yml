@@ -22,7 +22,16 @@ jobs:
       - run: flutter config --no-analytics
       - run: flutter pub get
       - run: flutter test
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/representative-analyze.log 2>&1
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            while IFS= read -r line; do
+              echo "::error::$line"
+            done < /tmp/representative-analyze.log
+          fi
+          exit "$code"
 
   android:
     name: Android APK
