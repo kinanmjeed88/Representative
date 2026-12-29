@@ -29,10 +29,21 @@ jobs:
           status=$?
           python3 - <<'PY'
           from pathlib import Path
+          import re
           lines = Path('/tmp/representative-test.log').read_text(errors='replace').splitlines()
-          for line in lines[-300:]:
-              message = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-              print('::error::' + message)
+          selected = []
+          capture = False
+          for line in lines:
+              if '✗' in line:
+                  capture = True
+              elif capture and ('✓' in line or re.match(r'^\d\d:', line)):
+                  capture = False
+              if capture or any(token in line for token in ('Error:', 'error:', 'Exception', 'Expected:', 'Actual:', '.dart', 'CMake')):
+                  selected.append(line)
+          if not selected:
+              selected = lines[-80:]
+          message = '%0A'.join(line.replace('%', '%25').replace('\r', '').replace('\n', '') for line in selected)
+          print('::error::CI failure details:%0A' + message)
           PY
           exit $status
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
@@ -83,9 +94,11 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           lines = Path('/tmp/representative-windows.log').read_text(errors='replace').splitlines()
-          for line in lines[-300:]:
-              message = line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-              print('::error::' + message)
+          selected = [line for line in lines if any(token in line for token in ('error', 'Error', 'FAILED', 'failed', 'CMake', '.dart', 'Exception'))]
+          if not selected:
+              selected = lines[-80:]
+          message = '%0A'.join(line.replace('%', '%25').replace('\r', '').replace('\n', '') for line in selected[-100:])
+          print('::error::CI failure details:%0A' + message)
           PY
           exit $status
       - uses: actions/upload-artifact@v6
