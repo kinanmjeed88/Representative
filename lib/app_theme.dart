@@ -99,14 +99,14 @@ class ThemeModeToggle extends StatelessWidget {
         final dark = controller.isDarkFor(brightness);
         final scheme = Theme.of(context).colorScheme;
         final icon = Icon(
-          dark ? Icons.light_mode : Icons.dark_mode,
+          dark ? Icons.dark_mode : Icons.light_mode,
           size: 20,
           color: showLabel
               ? scheme.onSecondaryContainer
               : scheme.onSurfaceVariant,
         );
         final onPressed = () => controller.toggle(currentBrightness: brightness);
-        final label = Text(dark ? 'الوضع النهاري' : 'الوضع الليلي');
+        final label = Text(dark ? 'الوضع الليلي' : 'الوضع النهاري');
 
         if (showLabel) {
           return FilledButton.tonalIcon(
@@ -120,7 +120,7 @@ class ThemeModeToggle extends StatelessWidget {
           key: const ValueKey<String>('theme-mode-button'),
           tooltip: dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي',
           onPressed: onPressed,
-          icon: dark ? Icons.light_mode : Icons.dark_mode,
+          icon: dark ? Icons.dark_mode : Icons.light_mode,
           iconColor: scheme.onSurfaceVariant,
         );
       },

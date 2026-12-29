@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'app_state.dart';
 import 'config.dart';
 import 'navigation.dart';
-import 'utils.dart';
 import 'widgets.dart';
 
 /// Opens the side navigation from an AppBar without relying on Scaffold's
@@ -52,7 +51,7 @@ class AppPageAppBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget> actions;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 1);
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +62,23 @@ class AppPageAppBar extends StatelessWidget implements PreferredSizeWidget {
         ...actions,
         const AppMenuButton(),
       ],
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: AppBarBottomBorder(),
+      ),
+    );
+  }
+}
+
+/// A one-pixel separator shared by Home and child-page app bars.
+class AppBarBottomBorder extends StatelessWidget {
+  const AppBarBottomBorder({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 1,
+      color: Theme.of(context).colorScheme.outlineVariant,
     );
   }
 }
@@ -152,7 +168,9 @@ class AppDrawer extends StatelessWidget {
                         ),
                         if (profile != null)
                           Text(
-                            '${profile.displayName} • ${roleLabel(profile.role)}',
+                            profile.displayName.isEmpty
+                                ? 'اسم الموظف/الحساب'
+                                : profile.displayName,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 enum QuickAddAction { invoice, products, customer }
 
 /// A compact speed dial. Its options are deliberately declared in visual
-/// top-to-bottom order: invoice, products, customer. Options are text-only and
-/// the add button has no filled container.
+/// top-to-bottom order: invoice, products, customer. All controls share one
+/// translucent container, while options stay text-only with press feedback.
 class QuickAddFloatingButton extends StatefulWidget {
   const QuickAddFloatingButton({
     super.key,
@@ -38,76 +38,95 @@ class _QuickAddFloatingButtonState extends State<QuickAddFloatingButton> {
     required QuickAddAction action,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    return TextButton(
+    final radius = BorderRadius.circular(8);
+    return Container(
       key: key,
-      onPressed: () => _select(action),
-      style: TextButton.styleFrom(
-        backgroundColor: Colors.transparent,
-        foregroundColor: scheme.onSurface,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        minimumSize: Size.zero,
-        maximumSize: Size.infinite,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        textStyle: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => _select(action),
+          borderRadius: radius,
+          splashColor: scheme.primary.withOpacity(0.24),
+          highlightColor: scheme.primary.withOpacity(0.10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: scheme.onSurface,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ),
       ),
-      child: Text(label),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: <Widget>[
-        if (_open && widget.showInvoice)
-          _option(
-            key: const ValueKey<String>('quick-action-invoice'),
-            label: 'فاتورة',
-            action: QuickAddAction.invoice,
-          ),
-        if (_open && widget.showInvoice && widget.showProducts)
-          const SizedBox(height: 4),
-        if (_open && widget.showProducts)
-          _option(
-            key: const ValueKey<String>('quick-action-products'),
-            label: 'مواد',
-            action: QuickAddAction.products,
-          ),
-        if (_open &&
-            (widget.showInvoice || widget.showProducts) &&
-            widget.showCustomer)
-          const SizedBox(height: 4),
-        if (_open && widget.showCustomer)
-          _option(
-            key: const ValueKey<String>('quick-action-customer'),
-            label: 'زبون',
-            action: QuickAddAction.customer,
-          ),
-        if (_open &&
-            (widget.showInvoice || widget.showProducts || widget.showCustomer))
-          const SizedBox(height: 8),
-        IconButton(
-          key: const ValueKey<String>('quick-add-button'),
-          tooltip: _open ? 'إغلاق القائمة' : 'إضافة سريع',
-          onPressed: () => setState(() => _open = !_open),
-          iconSize: 28,
-          padding: EdgeInsets.zero,
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            foregroundColor: scheme.primary,
-            minimumSize: const Size(40, 40),
-            maximumSize: const Size(40, 40),
-            padding: EdgeInsets.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          icon: Icon(_open ? Icons.close : Icons.add, size: 28),
+    return Container(
+      key: const ValueKey<String>('quick-add-container'),
+      decoration: BoxDecoration(
+        color: scheme.primary.withOpacity(0.16),
+        border: Border.all(color: scheme.primary.withOpacity(0.22)),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            if (_open && widget.showInvoice)
+              _option(
+                key: const ValueKey<String>('quick-action-invoice'),
+                label: 'فاتورة',
+                action: QuickAddAction.invoice,
+              ),
+            if (_open && widget.showInvoice && widget.showProducts)
+              const SizedBox(height: 4),
+            if (_open && widget.showProducts)
+              _option(
+                key: const ValueKey<String>('quick-action-products'),
+                label: 'مواد',
+                action: QuickAddAction.products,
+              ),
+            if (_open &&
+                (widget.showInvoice || widget.showProducts) &&
+                widget.showCustomer)
+              const SizedBox(height: 4),
+            if (_open && widget.showCustomer)
+              _option(
+                key: const ValueKey<String>('quick-action-customer'),
+                label: 'زبون',
+                action: QuickAddAction.customer,
+              ),
+            if (_open &&
+                (widget.showInvoice || widget.showProducts ||
+                    widget.showCustomer))
+              const SizedBox(height: 8),
+            IconButton(
+              key: const ValueKey<String>('quick-add-button'),
+              tooltip: _open ? 'إغلاق القائمة' : 'إضافة سريع',
+              onPressed: () => setState(() => _open = !_open),
+              iconSize: 28,
+              padding: EdgeInsets.zero,
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                foregroundColor: scheme.primary,
+                minimumSize: const Size(40, 40),
+                maximumSize: const Size(40, 40),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: Icon(_open ? Icons.close : Icons.add, size: 28),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

@@ -37,6 +37,14 @@ void main() {
     await tester.tap(find.text('فتح'));
     await tester.pumpAndSettle();
     expect(find.text('صفحة فرعية'), findsOneWidget);
+    expect(find.byType(AppBarBottomBorder), findsOneWidget);
+    final border = tester.widget<Container>(
+      find.descendant(
+        of: find.byType(AppBarBottomBorder),
+        matching: find.byType(Container),
+      ),
+    );
+    expect(border.height, 1);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();

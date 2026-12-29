@@ -569,6 +569,74 @@ class AppState extends ChangeNotifier {
     throw 'استجابة غير صالحة من خدمة الحسابات.';
   }
 
+  Future<void> _updateMainAccountOnServer({
+    required String name,
+    required String email,
+    String? password,
+  }) async {
+    final response = await db.functions.invoke(
+      'main-account-settings',
+      body: <String, dynamic>{
+        'name': name,
+        'email': email,
+        if (password != null && password.isNotEmpty) 'password': password,
+      },
+    );
+    final data = response.data;
+    if (data is Map) {
+      final result = asMap(data);
+      if (result['ok'] == true) return;
+      throw result['error'] ?? 'تعذّر تحديث معلومات الحساب.';
+    }
+    throw 'استجابة غير صالحة من خدمة معلومات الحساب.';
+  }
+
+  /// Updates only the authenticated main account. The Edge Function verifies
+  /// the caller again and never accepts a role, permissions, or account id from
+  /// the client, so a secondary account cannot modify the main profile.
+  Future<String?> updateMainAccount({
+    required String name,
+    required String email,
+    String? password,
+  }) async {
+    try {
+      if (!isMain || profile == null || authUser == null) {
+        return 'فقط الحساب الرئيسي يمكن تغيير معلوماته.';
+      }
+      final cleanName = name.trim();
+      final cleanEmail = email.trim().toLowerCase();
+      if (cleanName.isEmpty || cleanName.length > 120) {
+        return 'الاسم مطلوب ولا يتجاوز 120 حرفاً.';
+      }
+      if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+        return 'البريد الإلكتروني غير صالح.';
+      }
+      if (password != null &&
+          password.isNotEmpty &&
+          password.length < 8) {
+        return 'كلمة المرور 8 أحرف على الأقل.';
+      }
+
+      await _updateMainAccountOnServer(
+        name: cleanName,
+        email: cleanEmail,
+        password: password,
+      );
+      // Refresh the auth user when possible, then reload the public profile so
+      // the name and email shown throughout the app stay synchronized.
+      try {
+        await db.auth.refreshSession();
+      } catch (_) {
+        // The profile refresh below still works if the auth session needs to be
+        // refreshed by the user on the next launch.
+      }
+      await refreshAll();
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
   Future<String?> saveSubAccount({
     String? id,
     required String name,

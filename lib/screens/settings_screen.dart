@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_navigation.dart';
 import '../app_state.dart';
 import '../app_theme.dart';
+import '../models.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -26,6 +27,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _editMainAccount() async {
+    final profile = AppState.instance.profile;
+    if (profile == null || !profile.isMain) return;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _MainAccountFormDialog(profile: profile),
+    );
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حفظ معلومات الحساب الرئيسي.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppState.instance;
@@ -42,6 +57,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: <Widget>[
+              if (app.isMain) ...<Widget>[
+                Card(
+                  elevation: 0,
+                  color: scheme.surfaceContainerHighest,
+                  child: ListTile(
+                    leading: const Icon(Icons.manage_accounts),
+                    title: const Text('معلومات الحساب الرئيسي'),
+                    subtitle: Text(
+                      '${app.profile!.displayName} • ${app.profile!.email}',
+                    ),
+                    trailing: const Icon(Icons.edit),
+                    onTap: _editMainAccount,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               Card(
                 elevation: 0,
                 color: scheme.surfaceContainerHighest,
@@ -78,6 +109,165 @@ class _SettingsScreenState extends State<SettingsScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _MainAccountFormDialog extends StatefulWidget {
+  const _MainAccountFormDialog({required this.profile});
+
+  final Profile profile;
+
+  @override
+  State<_MainAccountFormDialog> createState() =>
+      _MainAccountFormDialogState();
+}
+
+class _MainAccountFormDialogState extends State<_MainAccountFormDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _email;
+  late final TextEditingController _password;
+  bool _obscure = true;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.profile.displayName);
+    _email = TextEditingController(text: widget.profile.email);
+    _password = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final message = await AppState.instance.updateMainAccount(
+      name: _name.text,
+      email: _email.text,
+      password: _password.text.isEmpty ? null : _password.text,
+    );
+    if (!mounted) return;
+    if (message != null) {
+      setState(() {
+        _saving = false;
+        _error = message;
+      });
+      return;
+    }
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('معلومات الحساب الرئيسي'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                TextFormField(
+                  controller: _name,
+                  decoration: const InputDecoration(
+                    labelText: 'اسم الموظف / الحساب',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    final name = value?.trim() ?? '';
+                    if (name.isEmpty) return 'الاسم مطلوب';
+                    if (name.length > 120) return 'الاسم طويل جداً';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'البريد الإلكتروني لتسجيل الدخول',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    final email = value?.trim() ?? '';
+                    if (email.isEmpty) return 'البريد الإلكتروني مطلوب';
+                    if (!email.contains('@') || !email.contains('.')) {
+                      return 'بريد إلكتروني غير صالح';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _password,
+                  obscureText: _obscure,
+                  decoration: InputDecoration(
+                    labelText: 'كلمة مرور جديدة (اختياري)',
+                    helperText: 'اتركها فارغة للإبقاء على كلمة المرور الحالية.',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      tooltip: _obscure ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',
+                      icon: Icon(
+                        _obscure ? Icons.visibility_off : Icons.visibility,
+                      ),
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                    ),
+                  ),
+                  validator: (value) {
+                    if (value != null &&
+                        value.isNotEmpty &&
+                        value.length < 8) {
+                      return 'كلمة المرور 8 أحرف على الأقل';
+                    }
+                    return null;
+                  },
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('حفظ'),
+        ),
+      ],
     );
   }
 }

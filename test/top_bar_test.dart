@@ -57,6 +57,11 @@ void main() {
     expect(tester.getSize(notificationButton), const Size(36, 36));
     expect(tester.getSize(themeButton), const Size(36, 36));
     expect(find.text('7'), findsOneWidget);
+    final themeIcon = find.descendant(
+      of: find.byKey(themeKey),
+      matching: find.byType(Icon),
+    );
+    expect(tester.widget<Icon>(themeIcon).icon, Icons.light_mode);
     expect(
       find.descendant(
         of: find.byKey(notificationKey),
@@ -77,7 +82,93 @@ void main() {
     await tester.tap(themeButton);
     await tester.pump();
     expect(controller.mode, ThemeMode.dark);
+    expect(tester.widget<Icon>(themeIcon).icon, Icons.dark_mode);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('labelled theme toggle describes the current mode',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final controller = AppThemeController.instance;
+    await controller.setMode(ThemeMode.light);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        home: const Scaffold(
+          body: ThemeModeToggle(
+            key: ValueKey<String>('labelled-theme-toggle'),
+            showLabel: true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('الوضع النهاري'), findsOneWidget);
+    final labelledToggle = find.byKey(
+      const ValueKey<String>('labelled-theme-toggle'),
+    );
+    final labelledIcon = find.descendant(
+      of: labelledToggle,
+      matching: find.byType(Icon),
+    );
+    expect(tester.widget<Icon>(labelledIcon).icon, Icons.light_mode);
+    await tester.tap(find.text('الوضع النهاري'));
+    await tester.pump();
+    expect(find.text('الوضع الليلي'), findsOneWidget);
+    expect(tester.widget<Icon>(labelledIcon).icon, Icons.dark_mode);
+    await tester.tap(find.text('الوضع الليلي'));
+    await tester.pump();
+    expect(controller.mode, ThemeMode.light);
+    expect(find.text('الوضع النهاري'), findsOneWidget);
+    expect(tester.widget<Icon>(labelledIcon).icon, Icons.light_mode);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('quick options use translucent containers and InkWell feedback',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: const SizedBox.shrink(),
+          floatingActionButton: QuickAddFloatingButton(
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    final addButton = find.byKey(const ValueKey<String>('quick-add-button'));
+    final quickContainer = find.byKey(
+      const ValueKey<String>('quick-add-container'),
+    );
+    expect(quickContainer, findsOneWidget);
+    final containerWidget = tester.widget<Container>(quickContainer);
+    final decoration = containerWidget.decoration;
+    expect(decoration, isA<BoxDecoration>());
+    expect((decoration as BoxDecoration).color, isNotNull);
+    expect(
+      find.descendant(of: quickContainer, matching: addButton),
+      findsOneWidget,
+    );
+
+    await tester.tap(addButton);
+    await tester.pump();
+    final options = <Finder>[
+      find.byKey(const ValueKey<String>('quick-action-invoice')),
+      find.byKey(const ValueKey<String>('quick-action-products')),
+      find.byKey(const ValueKey<String>('quick-action-customer')),
+    ];
+    for (final option in options) {
+      expect(
+        find.descendant(of: quickContainer, matching: option),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: option, matching: find.byType(InkWell)),
+        findsOneWidget,
+      );
+    }
   });
 
   testWidgets('floating menu opens in the requested order',

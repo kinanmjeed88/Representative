@@ -87,7 +87,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: const TextStyle(fontSize: 18),
                       ),
                       Text(
-                        '${p.displayName} • ${roleLabel(p.role)}',
+                        p.displayName.isEmpty
+                            ? 'اسم الموظف/الحساب'
+                            : p.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -110,6 +112,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               const ThemeModeToggle(),
             ],
+            bottom: const PreferredSize(
+              preferredSize: Size.fromHeight(1),
+              child: AppBarBottomBorder(),
+            ),
           ),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           floatingActionButton:
