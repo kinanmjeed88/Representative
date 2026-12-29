@@ -12,7 +12,7 @@ void main() {
     expect(NotificationService.idFor('another-id'), isNot(first));
   });
 
-  testWidgets('statistics and action containers keep their content visible',
+  testWidgets('compact statistics and container-free actions stay visible',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -59,6 +59,15 @@ void main() {
     final cards = find.byType(Card);
     expect(tester.getSize(cards.at(0)).height,
         tester.getSize(cards.at(1)).height);
+    expect(tester.getSize(cards.at(0)).height,
+        lessThanOrEqualTo(StatCard.cardHeight));
+    expect(
+      find.descendant(
+        of: find.byType(ActionTile),
+        matching: find.byType(Card),
+      ),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 }

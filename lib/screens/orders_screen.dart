@@ -62,16 +62,20 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             elevation: 0,
                             color: Theme.of(context).colorScheme.surfaceContainerHighest,
                             child: ListTile(
-                              leading: CircleAvatar(child: Text('${o.orderNumber}')),
+                              leading: OrderNumberAvatar(o),
                               title: Text(o.customerName),
                               subtitle: Text(
                                 '${fmtDateTime(o.createdAt)} • ${statusLabel(o.status)}'
                                 '${creator.isEmpty ? '' : ' • $creator'}',
                               ),
-                              trailing: Text(
-                                fmtMoney(o.total),
-                                style: const TextStyle(fontWeight: FontWeight.bold),
-                              ),
+                              trailing: app.pricesEnabled
+                                  ? Text(
+                                      fmtMoney(o.total),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    )
+                                  : null,
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => OrderDetailScreen(order: o),

@@ -53,6 +53,43 @@ void main() {
     expect(order.copyWith(status: 'delivered').status, 'delivered');
   });
 
+  test('Price visibility is loaded from the main profile', () {
+    final profile = Profile.fromMap(<String, dynamic>{
+      'id': 'main-id',
+      'email': 'owner@example.com',
+      'display_name': 'Owner',
+      'role': 'main',
+      'is_active': true,
+      'permissions': <String, dynamic>{},
+      'prices_enabled': false,
+    });
+
+    expect(profile.pricesEnabled, isFalse);
+  });
+
+  test('Invoice numbers mute after confirmation or 24 hours', () {
+    final now = DateTime(2026, 12, 29, 12);
+    final fresh = OrderRow.fromMap(<String, dynamic>{
+      'id': 'fresh',
+      'order_number': 1,
+      'customer_name': 'Customer',
+      'status': 'pending',
+      'created_at': '2026-12-29T10:00:00Z',
+    });
+    final confirmed = fresh.copyWith(status: 'confirmed');
+    final old = OrderRow.fromMap(<String, dynamic>{
+      'id': 'old',
+      'order_number': 2,
+      'customer_name': 'Customer',
+      'status': 'pending',
+      'created_at': '2026-12-27T10:00:00Z',
+    });
+
+    expect(isOrderNumberMuted(fresh, now: now), isFalse);
+    expect(isOrderNumberMuted(confirmed, now: now), isTrue);
+    expect(isOrderNumberMuted(old, now: now), isTrue);
+  });
+
   test('Week starts on Monday', () {
     final sunday = DateTime(2026, 12, 27, 15);
     expect(startOfWeek(sunday), DateTime(2026, 12, 21));

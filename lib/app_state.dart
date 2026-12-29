@@ -78,6 +78,10 @@ class AppState extends ChangeNotifier {
   String? _notificationProfileId;
 
   bool get isMain => profile?.isMain ?? false;
+  bool get pricesEnabled {
+    final owner = isMain ? profile : mainProfile;
+    return owner?.pricesEnabled ?? true;
+  }
   bool can(String key) => profile?.can(key) ?? false;
   String get activeName => profile?.displayName ?? '';
 
@@ -152,6 +156,14 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  Future<bool> mainAccountExists() async {
+    final result = await db.rpc('main_account_exists');
+    final value = result is Map
+        ? (result.isEmpty ? null : result.values.first)
+        : result;
+    return toBool(value);
+  }
+
   Future<String?> signUp({
     required String email,
     required String password,
@@ -160,6 +172,14 @@ class AppState extends ChangeNotifier {
     try {
       if (name.trim().isEmpty) return 'اسم صاحب المتجر مطلوب.';
       if (password.length < 8) return 'كلمة المرور 8 أحرف على الأقل.';
+      try {
+        if (await mainAccountExists()) {
+          return 'يوجد حساب رئيسي بالفعل. إنشاء حساب رئيسي جديد مقفل؛ يمكن إضافة حساب ثانوي من الحساب الرئيسي.';
+        }
+      } catch (_) {
+        // The database trigger remains the final guard if the availability
+        // RPC is temporarily unreachable.
+      }
       final response = await db.auth.signUp(
         email: email.trim(),
         password: password,
@@ -182,6 +202,9 @@ class AppState extends ChangeNotifier {
       await _afterSignIn();
       return null;
     } on AuthException catch (e) {
+      if (e.message.toLowerCase().contains('database error saving new user')) {
+        return 'تعذّر إنشاء الحساب الرئيسي. قد يكون الحساب الرئيسي موجوداً بالفعل؛ يمكنك تسجيل الدخول أو إضافة حساب ثانوي من الحساب الرئيسي.';
+      }
       return e.message;
     } catch (e) {
       return errorText(e);
@@ -212,7 +235,7 @@ class AppState extends ChangeNotifier {
   Future<void> _afterSignIn() async {
     mainProfile = isMain ? profile : null;
     if (isMain) {
-      unawaited(NotificationService.requestPermission());
+      await NotificationService.requestPermission();
     }
     await refreshAll();
     _startRealtime();
@@ -381,25 +404,23 @@ class AppState extends ChangeNotifier {
     ];
     notifications = loaded;
 
+    // Unread rows are also the catch-up set after a cold start or resume.
+    // NotificationService persists shown IDs, so reopening the app does not
+    // play the same sound repeatedly. Limit a single refresh to avoid a burst
+    // when an account has a long unread history.
     if (_notificationProfileId != ownerId) {
-      // Existing rows are history, not new arrivals. Do not make a sound for
-      // every unread notification when the app opens or a session is restored.
-      _knownNotificationIds
-        ..clear()
-        ..addAll(loaded.map((notification) => notification.id));
-      _notificationProfileId = ownerId;
-      return;
+      _knownNotificationIds.clear();
     }
-
     final arrivals = loaded
         .where((notification) =>
             !notification.isRead &&
             !_knownNotificationIds.contains(notification.id))
         .toList();
-    _knownNotificationIds.addAll(
-      loaded.map((notification) => notification.id),
-    );
-    for (final notification in arrivals) {
+    _knownNotificationIds
+      ..clear()
+      ..addAll(loaded.map((notification) => notification.id));
+    _notificationProfileId = ownerId;
+    for (final notification in arrivals.take(5)) {
       await NotificationService.show(
         notificationId: notification.id,
         title: notification.title,
@@ -667,6 +688,50 @@ class AppState extends ChangeNotifier {
 
   // -------------------- Notifications --------------------
 
+  Future<OrderRow?> getOrder(String id) async {
+    for (final order in orders) {
+      if (order.id == id) return order;
+    }
+    try {
+      final result = await db
+          .from('orders')
+          .select('*')
+          .eq('id', id)
+          .maybeSingle();
+      if (result == null) return null;
+      final order = OrderRow.fromMap(asMap(result));
+      orders = <OrderRow>[order, ...orders.where((item) => item.id != id)];
+      notifyListeners();
+      return order;
+    } catch (e) {
+      error = errorText(e);
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<bool> markNotificationRead(String id) async {
+    if (!isMain || mainProfileId.isEmpty || id.isEmpty) return false;
+    try {
+      await db
+          .from('notifications')
+          .update(<String, dynamic>{'is_read': true})
+          .eq('id', id)
+          .eq('user_id', mainProfileId);
+      for (var i = 0; i < notifications.length; i++) {
+        if (notifications[i].id == id) {
+          notifications[i] = notifications[i].copyWithRead(true);
+        }
+      }
+      notifyListeners();
+      return true;
+    } catch (e) {
+      error = errorText(e);
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<void> markNotificationsRead() async {
     if (!isMain || mainProfileId.isEmpty) return;
     try {
@@ -682,6 +747,25 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       error = errorText(e);
       notifyListeners();
+    }
+  }
+
+  // -------------------- Store settings --------------------
+
+  Future<String?> setPricesEnabled(bool enabled) async {
+    if (!isMain) return 'فقط الحساب الرئيسي يمكن تغيير إعداد الأسعار.';
+    try {
+      await db.rpc('set_prices_enabled', params: <String, dynamic>{
+        'p_enabled': enabled,
+      });
+      if (authUser != null) {
+        final loaded = await _loadProfileForAuth(authUser!.id);
+        if (loaded) mainProfile = profile;
+      }
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return errorText(e);
     }
   }
 

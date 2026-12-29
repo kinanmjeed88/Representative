@@ -33,5 +33,14 @@ void main() {
 
     expect(bytes.length, greaterThan(1000));
     expect(bytes.take(4).toList(), <int>[37, 80, 68, 70]); // %PDF
+
+    final withoutPrices = await buildInvoicePdf(
+      order: order,
+      items: items,
+      creatorName: 'صاحب المتجر',
+      showPrices: false,
+    );
+    expect(withoutPrices.length, greaterThan(1000));
+    expect(withoutPrices.take(4).toList(), <int>[37, 80, 68, 70]);
   });
 }

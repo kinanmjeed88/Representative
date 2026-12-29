@@ -30,6 +30,7 @@ class Profile {
     this.parentId,
     this.createdAt,
     this.deletedAt,
+    this.pricesEnabled = true,
   });
 
   final String id;
@@ -41,6 +42,7 @@ class Profile {
   final String? parentId;
   final DateTime? createdAt;
   final DateTime? deletedAt;
+  final bool pricesEnabled;
 
   bool get isMain => role == 'main';
 
@@ -66,6 +68,9 @@ class Profile {
       parentId: map['parent_id'] == null ? null : toStr(map['parent_id']),
       createdAt: toDate(map['created_at']),
       deletedAt: toDate(map['deleted_at']),
+      pricesEnabled: map['prices_enabled'] == null
+          ? true
+          : toBool(map['prices_enabled']),
     );
   }
 
@@ -78,6 +83,7 @@ class Profile {
         'is_active': isActive,
         'permissions': permissions,
         'deleted_at': deletedAt?.toUtc().toIso8601String(),
+        'prices_enabled': pricesEnabled,
       };
 }
 

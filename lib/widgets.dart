@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'models.dart';
+import 'utils.dart';
+
 class StatCard extends StatelessWidget {
   const StatCard({
     super.key,
@@ -16,7 +19,7 @@ class StatCard extends StatelessWidget {
   final Color? color;
   final String? subtitle;
 
-  static const double cardHeight = 124;
+  static const double cardHeight = 76;
 
   @override
   Widget build(BuildContext context) {
@@ -30,15 +33,15 @@ class StatCard extends StatelessWidget {
         color: scheme.surfaceContainerHighest,
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(8),
           child: Row(
             children: <Widget>[
               CircleAvatar(
-                radius: 20,
+                radius: 16,
                 backgroundColor: c.withOpacity(0.15),
-                child: Icon(icon, color: c),
+                child: Icon(icon, color: c, size: 18),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -49,27 +52,31 @@ class StatCard extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
+                            fontSize: 11,
                           ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context)
                           .textTheme
-                          .headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
                     if (subtitle != null) ...<Widget>[
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Text(
                         subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelSmall
+                            ?.copyWith(fontSize: 10),
                       ),
                     ],
                   ],
@@ -91,7 +98,7 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -99,7 +106,7 @@ class SectionHeader extends StatelessWidget {
               title,
               style: Theme.of(context)
                   .textTheme
-                  .titleMedium
+                  .titleSmall
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
@@ -120,12 +127,12 @@ class EmptyState extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 56, color: scheme.outline),
-            const SizedBox(height: 12),
+            Icon(icon, size: 48, color: scheme.outline),
+            const SizedBox(height: 10),
             Text(message, textAlign: TextAlign.center),
           ],
         ),
@@ -134,6 +141,7 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// Compact action without a Card/container background.
 class ActionTile extends StatelessWidget {
   const ActionTile({
     super.key,
@@ -154,78 +162,69 @@ class ActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final c = color ?? scheme.primary;
-    return Card(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      color: scheme.surfaceContainerHighest,
-      // The badge is intentionally allowed to draw inside the tile's padding;
-      // clipping the Card would cut it off at the avatar's negative offset.
-      clipBehavior: Clip.none,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              SizedBox(
-                width: 64,
-                height: 64,
-                child: Stack(
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.none,
-                  children: <Widget>[
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: c.withOpacity(0.15),
-                      child: Icon(icon, color: c, size: 26),
-                    ),
-                    if (badge > 0)
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minWidth: 20,
-                            minHeight: 20,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.error,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            badge > 99 ? '99+' : '$badge',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: scheme.onError,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Row(
+          children: <Widget>[
+            SizedBox(
+              width: 36,
+              height: 36,
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: c.withOpacity(0.15),
+                    child: Icon(icon, color: c, size: 19),
+                  ),
+                  if (badge > 0)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 18,
+                          minHeight: 18,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 3,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.error,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          badge > 99 ? '99+' : '$badge',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: scheme.onError,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-              const SizedBox(height: 8),
-              Text(
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
                 label,
-                textAlign: TextAlign.center,
-                maxLines: 3,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -243,12 +242,47 @@ class ActionGrid extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       itemCount: children.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisExtent: 164,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
+        crossAxisCount: 2,
+        mainAxisExtent: 56,
+        mainAxisSpacing: 2,
+        crossAxisSpacing: 6,
       ),
       itemBuilder: (context, index) => children[index],
+    );
+  }
+}
+
+/// Green for new pending invoices; gray after confirmation or 24 hours.
+class OrderNumberAvatar extends StatelessWidget {
+  const OrderNumberAvatar(this.order, {super.key, this.radius = 18});
+
+  final OrderRow order;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = isOrderNumberMuted(order);
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: muted
+          ? scheme.outlineVariant
+          : const Color(0xFF2E7D32),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Text(
+            '${order.orderNumber}',
+            maxLines: 1,
+            style: TextStyle(
+              color: muted ? scheme.onSurfaceVariant : Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

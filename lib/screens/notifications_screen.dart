@@ -1,21 +1,42 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../models.dart';
 import '../utils.dart';
 import '../widgets.dart';
+import 'order_detail_screen.dart';
 
-class NotificationsScreen extends StatefulWidget {
+class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
 
-  @override
-  State<NotificationsScreen> createState() => _NotificationsScreenState();
-}
+  Future<void> _openNotification(
+    BuildContext context,
+    AppNotification notification,
+  ) async {
+    final app = AppState.instance;
+    if (notification.orderId == null) {
+      await app.markNotificationRead(notification.id);
+      return;
+    }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
-  @override
-  void initState() {
-    super.initState();
-    AppState.instance.markNotificationsRead();
+    final order = await app.getOrder(notification.orderId!);
+    if (order == null) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذّر العثور على الفاتورة')),
+        );
+      }
+      return;
+    }
+
+    // The unread color remains until the user actually opens the order.
+    await app.markNotificationRead(notification.id);
+    if (!context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderDetailScreen(order: order),
+      ),
+    );
   }
 
   @override
@@ -34,12 +55,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             );
           }
           return ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             itemCount: app.notifications.length,
             itemBuilder: (context, i) {
               final n = app.notifications[i];
               return Card(
                 elevation: 0,
+                margin: const EdgeInsets.symmetric(vertical: 3),
                 color: n.isRead
                     ? scheme.surfaceContainerHighest
                     : scheme.primaryContainer,
@@ -50,12 +72,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
                   title: Text(
                     n.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: n.isRead ? FontWeight.normal : FontWeight.bold,
                     ),
                   ),
-                  subtitle: Text('${n.body}\n${fmtDateTime(n.createdAt)}'),
+                  subtitle: Text(
+                    '${notificationBodyForDisplay(n.body, app.pricesEnabled)}\n'
+                    '${fmtDateTime(n.createdAt)}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   isThreeLine: true,
+                  trailing: n.orderId == null
+                      ? null
+                      : Icon(Icons.arrow_forward_ios, size: 16),
+                  onTap: () => _openNotification(context, n),
                 ),
               );
             },

@@ -1,25 +1,35 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Displays operating-system notifications for the signed-in main account.
 /// The app state is responsible for checking the profile and de-duplicating
-/// database rows; this service only deals with the native notification APIs.
+/// database rows; this service also persists native-notification IDs so a
+/// cold start does not play the same sound again.
 class NotificationService {
   NotificationService._();
 
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
-  static bool _initializationAttempted = false;
-  static bool _available = false;
+  static Future<bool>? _initialization;
+  static final Set<String> _shownIds = <String>{};
+  static Future<void>? _historyLoad;
+  static SharedPreferences? _preferences;
 
   static const String _channelId = 'store-notifications';
   static const String _channelName = 'إشعارات المتجر';
+  static const String _shownIdsKey = 'native_notification_ids_v1';
 
-  static Future<bool> initialize() async {
-    if (_initializationAttempted) return _available;
-    _initializationAttempted = true;
+  static Future<bool> initialize() {
+    // Share one initialization future between permission requests, Realtime,
+    // polling, and cold-start catch-up so none observes a half-initialized
+    // plugin and skips its notification.
+    return _initialization ??= _initialize();
+  }
+
+  static Future<bool> _initialize() async {
     try {
-      _available = await _plugin.initialize(
+      return await _plugin.initialize(
             const InitializationSettings(
               android: AndroidInitializationSettings('@mipmap/ic_launcher'),
               windows: WindowsInitializationSettings(
@@ -32,9 +42,8 @@ class NotificationService {
           false;
     } catch (_) {
       // A notification failure must not prevent the store from being used.
-      _available = false;
+      return false;
     }
-    return _available;
   }
 
   /// Android 13+ requires a runtime permission. This is deliberately called
@@ -49,12 +58,45 @@ class NotificationService {
     } catch (_) {}
   }
 
+  static Future<void> _readShownHistory() async {
+    try {
+      _preferences = await SharedPreferences.getInstance();
+      _shownIds.addAll(_preferences!.getStringList(_shownIdsKey) ?? <String>[]);
+    } catch (_) {
+      // The in-memory set still prevents duplicates during this process.
+    }
+  }
+
+  static Future<void> _loadShownHistory() {
+    return _historyLoad ??= _readShownHistory();
+  }
+
+  static Future<void> _saveShownHistory() async {
+    try {
+      _preferences ??= await SharedPreferences.getInstance();
+      await _preferences!.setStringList(_shownIdsKey, _shownIds.toList());
+    } catch (_) {}
+  }
+
+  static Future<bool> _claimShown(String id) async {
+    await _loadShownHistory();
+    if (!_shownIds.add(id)) return false;
+    await _saveShownHistory();
+    return true;
+  }
+
+  static Future<void> _releaseShown(String id) async {
+    _shownIds.remove(id);
+    await _saveShownHistory();
+  }
+
   static Future<bool> show({
     required String notificationId,
     required String title,
     required String body,
   }) async {
     if (kIsWeb || !await initialize()) return false;
+    if (!await _claimShown(notificationId)) return false;
     try {
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
@@ -82,6 +124,7 @@ class NotificationService {
       );
       return true;
     } catch (_) {
+      await _releaseShown(notificationId);
       return false;
     }
   }

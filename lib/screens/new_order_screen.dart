@@ -180,8 +180,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   child: ListTile(
                     title: Text(p.name),
                     subtitle: Text(
-                      '${fmtMoney(p.price)} د.ع / ${p.unit}'
-                      '${p.stock > 0 ? ' • المخزون: ${p.stock}' : ' • نفد المخزون'}',
+                      app.pricesEnabled
+                          ? '${fmtMoney(p.price)} د.ع / ${p.unit}'
+                              '${p.stock > 0 ? ' • المخزون: ${p.stock}' : ' • نفد المخزون'}'
+                          : '${p.unit}'
+                              '${p.stock > 0 ? ' • المخزون: ${p.stock}' : ' • نفد المخزون'}',
                     ),
                     trailing: IconButton(
                       icon: const Icon(Icons.add_circle),
@@ -206,7 +209,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   color: scheme.surfaceContainerHighest,
                   child: ListTile(
                     title: Text(c.product.name),
-                    subtitle: Text('${fmtMoney(c.product.price)} × ${c.quantity} = ${fmtMoney(c.lineTotal)}'),
+                    subtitle: Text(
+                      app.pricesEnabled
+                          ? '${fmtMoney(c.product.price)} × ${c.quantity} = ${fmtMoney(c.lineTotal)}'
+                          : '${c.quantity} ${c.product.unit}',
+                    ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
@@ -224,8 +231,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   ),
                 ),
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(16),
+              if (app.pricesEnabled)
+                Container(
+                  padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
                   borderRadius: BorderRadius.circular(12),

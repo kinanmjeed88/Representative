@@ -6,11 +6,35 @@ import '../models.dart';
 import '../utils.dart';
 import '../widgets.dart';
 
-class ProductsScreen extends StatelessWidget {
+class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
 
+  @override
+  State<ProductsScreen> createState() => _ProductsScreenState();
+}
+
+class _ProductsScreenState extends State<ProductsScreen> {
+  final TextEditingController _search = TextEditingController();
+  bool _searchOpen = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searchOpen = !_searchOpen;
+      if (!_searchOpen) _search.clear();
+    });
+  }
+
   Future<void> _add(BuildContext context) async {
-    await showDialog<void>(context: context, builder: (_) => const _ProductFormDialog());
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const _ProductFormDialog(),
+    );
   }
 
   Future<void> _edit(BuildContext context, Product p) async {
@@ -20,13 +44,45 @@ class ProductsScreen extends StatelessWidget {
     );
   }
 
+  String _details(Product product, bool showPrices) {
+    final details = <String>[
+      if (showPrices)
+        '${fmtMoney(product.price)} د.ع / ${product.unit}'
+      else
+        product.unit,
+      if (product.category.isNotEmpty) product.category,
+      'المخزون: ${product.stock}',
+    ];
+    return details.join(' • ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppState.instance;
     final scheme = Theme.of(context).colorScheme;
-    final canManage = app.isMain || (app.profile?.can(kPermManageProducts) ?? false);
+    final canManage = app.isMain ||
+        (app.profile?.can(kPermManageProducts) ?? false);
     return Scaffold(
-      appBar: AppBar(title: const Text('المواد')),
+      appBar: AppBar(
+        title: _searchOpen
+            ? TextField(
+                controller: _search,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'بحث عن مادة',
+                  border: InputBorder.none,
+                ),
+              )
+            : const Text('المواد'),
+        actions: <Widget>[
+          IconButton(
+            tooltip: _searchOpen ? 'إغلاق البحث' : 'بحث عن مادة',
+            icon: Icon(_searchOpen ? Icons.close : Icons.search),
+            onPressed: _toggleSearch,
+          ),
+        ],
+      ),
       floatingActionButton: canManage
           ? FloatingActionButton.extended(
               onPressed: () => _add(context),
@@ -38,31 +94,64 @@ class ProductsScreen extends StatelessWidget {
         listenable: app,
         builder: (context, _) {
           if (app.products.isEmpty) {
-            return const EmptyState(icon: Icons.inventory, message: 'لا توجد مواد بعد');
+            return const EmptyState(
+              icon: Icons.inventory,
+              message: 'لا توجد مواد بعد',
+            );
+          }
+          final q = normalize(_search.text);
+          final products = app.products
+              .where((p) =>
+                  q.isEmpty ||
+                  normalize(p.name).contains(q) ||
+                  normalize(p.category).contains(q))
+              .toList();
+          if (products.isEmpty) {
+            return const EmptyState(
+              icon: Icons.search_off,
+              message: 'لا توجد مواد مطابقة لبحثك',
+            );
           }
           return ListView.builder(
-            padding: const EdgeInsets.all(16).copyWith(bottom: 96),
-            itemCount: app.products.length,
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
+            itemCount: products.length,
             itemBuilder: (context, i) {
-              final p = app.products[i];
+              final p = products[i];
               return Card(
                 elevation: 0,
+                margin: const EdgeInsets.symmetric(vertical: 3),
                 color: scheme.surfaceContainerHighest,
                 child: ListTile(
-                  leading: CircleAvatar(
-                    child: Text(p.name.isEmpty ? '?' : p.name.substring(0, 1)),
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
                   ),
-                  title: Text(p.name),
+                  title: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      p.name,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                   subtitle: Text(
-                    '${fmtMoney(p.price)} د.ع / ${p.unit}'
-                    '${p.category.isEmpty ? '' : ' • ${p.category}'}'
-                    ' • المخزون: ${p.stock}',
+                    _details(p, app.pricesEnabled),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11),
                   ),
                   trailing: canManage
                       ? Row(
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             Switch(
+                              visualDensity: VisualDensity.compact,
                               value: p.isActive,
                               onChanged: (v) => app.saveProduct(
                                 id: p.id,
@@ -75,12 +164,14 @@ class ProductsScreen extends StatelessWidget {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.edit),
+                              tooltip: 'تعديل المادة',
+                              icon: const Icon(Icons.edit, size: 20),
                               onPressed: () => _edit(context, p),
                             ),
                           ],
                         )
                       : null,
+                  onTap: canManage ? () => _edit(context, p) : null,
                 ),
               );
             },
@@ -132,13 +223,15 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
   }
 
   Future<void> _save() async {
-    final price = num.tryParse(_price.text.trim());
+    final pricesEnabled = AppState.instance.pricesEnabled;
+    final parsedPrice = num.tryParse(_price.text.trim());
+    final price = pricesEnabled ? parsedPrice : widget.existing?.price ?? 0;
     final stock = int.tryParse(_stock.text.trim());
     if (_name.text.trim().isEmpty) {
       setState(() => _error = 'اسم المادة مطلوب.');
       return;
     }
-    if (price == null || !price.isFinite || price < 0) {
+    if (pricesEnabled && (price == null || !price.isFinite || price < 0)) {
       setState(() => _error = 'أدخل سعراً رقماً صحيحاً وغير سالب.');
       return;
     }
@@ -153,7 +246,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     final err = await AppState.instance.saveProduct(
       id: widget.existing?.id,
       name: _name.text,
-      price: price,
+      price: price ?? 0,
       unit: _unit.text,
       stock: stock,
       category: _category.text,
@@ -172,6 +265,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final pricesEnabled = AppState.instance.pricesEnabled;
     return AlertDialog(
       title: Text(widget.existing == null ? 'مادة جديدة' : 'تعديل المادة'),
       content: SingleChildScrollView(
@@ -185,15 +279,17 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _price,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'السعر (د.ع)',
-                border: OutlineInputBorder(),
+            if (pricesEnabled) ...<Widget>[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _price,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'السعر (د.ع)',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 12),
             TextField(
               controller: _unit,
@@ -226,7 +322,10 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
               onChanged: (v) => setState(() => _isActive = v),
             ),
             if (_error != null)
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
           ],
         ),
       ),

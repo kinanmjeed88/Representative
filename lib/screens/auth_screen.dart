@@ -19,6 +19,8 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isSignup = false;
   bool _obscure = true;
   bool _loading = false;
+  bool _checkingMain = false;
+  bool? _mainExists;
   String? _error;
 
   @override
@@ -29,7 +31,36 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  Future<void> _checkMainAccount() async {
+    if (_checkingMain) return;
+    setState(() => _checkingMain = true);
+    try {
+      final exists = await AppState.instance.mainAccountExists();
+      if (mounted) setState(() => _mainExists = exists);
+    } catch (_) {
+      // If the check is unavailable, let signUp use the server-side guard.
+      if (mounted) setState(() => _mainExists = null);
+    } finally {
+      if (mounted) setState(() => _checkingMain = false);
+    }
+  }
+
+  void _toggleMode() {
+    setState(() {
+      _isSignup = !_isSignup;
+      _error = null;
+    });
+    if (_isSignup) _checkMainAccount();
+  }
+
   Future<void> _submit() async {
+    if (_checkingMain) return;
+    if (_isSignup && _mainExists == true) {
+      setState(() {
+        _error = 'إنشاء حساب رئيسي جديد مقفل لأن حساباً رئيسياً موجوداً بالفعل.';
+      });
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _loading = true;
@@ -59,6 +90,9 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final locked = _isSignup && _mainExists == true;
+    final checking = _isSignup && _checkingMain;
+    final fieldsEnabled = !locked && !checking && !_loading;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -94,6 +128,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     if (_isSignup)
                       TextFormField(
                         controller: _name,
+                        enabled: fieldsEnabled,
                         textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'اسم صاحب المتجر',
@@ -106,6 +141,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     if (_isSignup) const SizedBox(height: 14),
                     TextFormField(
                       controller: _email,
+                      enabled: fieldsEnabled,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
@@ -125,6 +161,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _password,
+                      enabled: fieldsEnabled,
                       obscureText: _obscure,
                       decoration: InputDecoration(
                         labelText: 'كلمة المرور',
@@ -134,13 +171,40 @@ class _AuthScreenState extends State<AuthScreen> {
                           icon: Icon(_obscure
                               ? Icons.visibility_off
                               : Icons.visibility),
-                          onPressed: () => setState(() => _obscure = !_obscure),
+                          onPressed: fieldsEnabled
+                              ? () => setState(() => _obscure = !_obscure)
+                              : null,
                         ),
                       ),
                       validator: (v) => (v == null || v.length < 8)
                           ? 'كلمة المرور 8 أحرف على الأقل'
                           : null,
                     ),
+                    if (locked) ...<Widget>[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Icon(Icons.lock_outline, color: scheme.primary),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'إنشاء حساب رئيسي جديد مقفل\n'
+                                'يوجد حساب رئيسي واحد بالفعل. يمكن إضافة حساب ثانوي '
+                                'من شاشة الحسابات بعد تسجيل الدخول.',
+                                style: TextStyle(color: scheme.onPrimaryContainer),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (_error != null) ...<Widget>[
                       const SizedBox(height: 14),
                       Container(
@@ -157,7 +221,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ],
                     const SizedBox(height: 20),
                     FilledButton(
-                      onPressed: _loading ? null : _submit,
+                      onPressed: _loading || locked || checking ? null : _submit,
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
@@ -167,16 +231,19 @@ class _AuthScreenState extends State<AuthScreen> {
                               width: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(_isSignup ? 'إنشاء الحساب الرئيسي' : 'تسجيل الدخول'),
+                          : checking
+                              ? const Text('جارٍ التحقق من الحساب الرئيسي')
+                              : Text(
+                                  locked
+                                      ? 'إنشاء حساب رئيسي مقفل'
+                                      : _isSignup
+                                          ? 'إنشاء الحساب الرئيسي'
+                                          : 'تسجيل الدخول',
+                                ),
                     ),
                     const SizedBox(height: 10),
                     TextButton(
-                      onPressed: _loading
-                          ? null
-                          : () => setState(() {
-                                _isSignup = !_isSignup;
-                                _error = null;
-                              }),
+                      onPressed: _loading ? null : _toggleMode,
                       child: Text(
                         _isSignup
                             ? 'لديك حساب بالفعل؟ تسجيل الدخول'

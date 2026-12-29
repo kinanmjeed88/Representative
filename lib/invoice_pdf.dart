@@ -13,6 +13,7 @@ Future<Uint8List> buildInvoicePdf({
   required OrderRow order,
   required List<OrderItem> items,
   required String creatorName,
+  bool showPrices = true,
 }) async {
   final regular = pw.Font.ttf(
     await rootBundle.load('assets/fonts/Amiri-Regular.ttf'),
@@ -113,30 +114,45 @@ Future<Uint8List> buildInvoicePdf({
         text('قائمة المواد', size: 14, isBold: true),
         pw.SizedBox(height: 8),
         pw.Table(
-          columnWidths: <int, pw.TableColumnWidth>{
-            0: pw.FlexColumnWidth(2.2),
-            1: pw.FlexColumnWidth(0.7),
-            2: pw.FlexColumnWidth(1.2),
-            3: pw.FlexColumnWidth(1.2),
-          },
+          columnWidths: showPrices
+              ? <int, pw.TableColumnWidth>{
+                  0: pw.FlexColumnWidth(2.2),
+                  1: pw.FlexColumnWidth(0.7),
+                  2: pw.FlexColumnWidth(1.2),
+                  3: pw.FlexColumnWidth(1.2),
+                }
+              : <int, pw.TableColumnWidth>{
+                  0: pw.FlexColumnWidth(3),
+                  1: pw.FlexColumnWidth(1),
+                },
           border: pw.TableBorder.all(width: 0.4, color: PdfColors.grey400),
           children: <pw.TableRow>[
             pw.TableRow(
-              children: <pw.Widget>[
-                cell('المادة', isBold: true),
-                cell('الكمية', isBold: true),
-                cell('السعر', isBold: true),
-                cell('الإجمالي', isBold: true),
-              ],
+              children: showPrices
+                  ? <pw.Widget>[
+                      cell('المادة', isBold: true),
+                      cell('الكمية', isBold: true),
+                      cell('السعر', isBold: true),
+                      cell('الإجمالي', isBold: true),
+                    ]
+                  : <pw.Widget>[
+                      cell('المادة', isBold: true),
+                      cell('الكمية', isBold: true),
+                    ],
             ),
             ...items.map(
               (item) => pw.TableRow(
-                children: <pw.Widget>[
-                  cell(item.productName),
-                  cell('${item.quantity}'),
-                  cell('${fmtMoney(item.unitPrice)} د.ع'),
-                  cell('${fmtMoney(item.subtotal)} د.ع'),
-                ],
+                children: showPrices
+                    ? <pw.Widget>[
+                        cell(item.productName),
+                        cell('${item.quantity}'),
+                        cell('${fmtMoney(item.unitPrice)} د.ع'),
+                        cell('${fmtMoney(item.subtotal)} د.ع'),
+                      ]
+                    : <pw.Widget>[
+                        cell(item.productName),
+                        cell('${item.quantity}'),
+                      ],
               ),
             ),
           ],
@@ -146,8 +162,9 @@ Future<Uint8List> buildInvoicePdf({
           text('لا توجد مواد محفوظة لهذه الفاتورة'),
         ],
         pw.SizedBox(height: 18),
-        pw.Align(
-          alignment: pw.Alignment.centerRight,
+        if (showPrices)
+          pw.Align(
+            alignment: pw.Alignment.centerRight,
           child: pw.Container(
             width: 230,
             padding: pw.EdgeInsets.all(12),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../app_theme.dart';
 import '../config.dart';
 import '../models.dart';
 import '../utils.dart';
@@ -12,6 +13,7 @@ import 'notifications_screen.dart';
 import 'order_detail_screen.dart';
 import 'orders_screen.dart';
 import 'products_screen.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -88,18 +90,26 @@ class _HomeScreenState extends State<HomeScreen> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(kAppName, style: const TextStyle(fontSize: 18)),
+                Text(
+                  kAppName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 18),
+                ),
                 Text(
                   '${p.displayName} • ${roleLabel(p.role)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
             actions: <Widget>[
+              const ThemeModeToggle(),
               IconButton(
-                tooltip: 'تحديث',
-                icon: const Icon(Icons.refresh),
-                onPressed: app.refreshAll,
+                tooltip: 'الإعدادات',
+                icon: const Icon(Icons.settings),
+                onPressed: () => _open(const SettingsScreen()),
               ),
               IconButton(
                 tooltip: 'تسجيل الخروج',
@@ -111,7 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
           body: RefreshIndicator(
             onRefresh: app.refreshAll,
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(12),
               children: <Widget>[
                 if (app.busy)
                   const Padding(
@@ -130,10 +140,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           value: '${app.todayCount}',
                           icon: Icons.today,
                           color: scheme.primary,
-                          subtitle: '${fmtMoney(app.todayTotal)} د.ع',
+                          subtitle: app.pricesEnabled
+                              ? '${fmtMoney(app.todayTotal)} د.ع'
+                              : null,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: StatCard(
                           label: 'الأسبوع',
@@ -144,7 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 6),
                   Row(
                     children: <Widget>[
                       Expanded(
@@ -155,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: Colors.teal,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: StatCard(
                           label: 'السنة',
@@ -178,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: InkWell(
                       onTap: _loadingTop ? null : _revealTop,
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(10),
                         child: _showTop
                             ? _buildTopList(context)
                             : Row(
@@ -249,6 +261,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         badge: app.unreadNotifications,
                         onTap: () => _open(const NotificationsScreen()),
                       ),
+                    ActionTile(
+                      icon: Icons.settings,
+                      label: 'الإعدادات',
+                      color: scheme.primary,
+                      onTap: () => _open(const SettingsScreen()),
+                    ),
                   ],
                 ),
 
@@ -260,16 +278,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       elevation: 0,
                       color: scheme.surfaceContainerHighest,
                       child: ListTile(
-                        leading: CircleAvatar(child: Text('${o.orderNumber}')),
+                        leading: OrderNumberAvatar(o),
                         title: Text(o.customerName),
                         subtitle: Text(
                           '${fmtDateTime(o.createdAt)} • ${statusLabel(o.status)}'
                           '${app.displayCreator(o).isEmpty ? '' : ' • ${app.displayCreator(o)}'}',
                         ),
-                        trailing: Text(
-                          fmtMoney(o.total),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
+                        trailing: app.pricesEnabled
+                            ? Text(
+                                fmtMoney(o.total),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              )
+                            : null,
                         onTap: () => _open(OrderDetailScreen(order: o)),
                       ),
                     ),

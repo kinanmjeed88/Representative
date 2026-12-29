@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../invoice_pdf.dart';
 import '../models.dart';
 import '../utils.dart';
+import '../widgets.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({super.key, required this.order});
@@ -52,6 +53,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       order: order,
       items: _items,
       creatorName: app.displayCreator(order),
+      showPrices: app.pricesEnabled,
     );
   }
 
@@ -89,7 +91,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final creator = app.displayCreator(o);
     return Scaffold(
       appBar: AppBar(
-        title: Text('فاتورة #${o.orderNumber}'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Text('فاتورة'),
+            const SizedBox(width: 8),
+            OrderNumberAvatar(o, radius: 14),
+          ],
+        ),
         actions: <Widget>[
           if (app.isMain)
             PopupMenuButton<String>(
@@ -187,16 +196,23 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   color: scheme.surfaceContainerHighest,
                   child: ListTile(
                     title: Text(it.productName),
-                    subtitle: Text('${fmtMoney(it.unitPrice)} × ${it.quantity}'),
-                    trailing: Text(
-                      fmtMoney(it.subtotal),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    subtitle: Text(
+                      app.pricesEnabled
+                          ? '${fmtMoney(it.unitPrice)} × ${it.quantity}'
+                          : 'الكمية: ${it.quantity}',
                     ),
+                    trailing: app.pricesEnabled
+                        ? Text(
+                            fmtMoney(it.subtotal),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          )
+                        : null,
                   ),
                 ),
             const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(16),
+            if (app.pricesEnabled)
+              Container(
+                padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: scheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),

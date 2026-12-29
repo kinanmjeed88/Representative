@@ -1,6 +1,8 @@
 // أدوات تنسيق وتواريخ مساعدة.
 import 'package:intl/intl.dart';
 
+import 'models.dart';
+
 final NumberFormat _money = NumberFormat('#,##0.##');
 final DateFormat _date = DateFormat('yyyy/MM/dd');
 final DateFormat _time = DateFormat('HH:mm');
@@ -15,6 +17,11 @@ String fmtDateTime(DateTime? d) {
 }
 
 String normalize(String s) => s.trim().toLowerCase();
+
+String notificationBodyForDisplay(String body, bool showPrices) {
+  if (showPrices) return body;
+  return body.replaceAll(RegExp(r'\s*\|\s*المبلغ:[^|]*'), '');
+}
 
 DateTime startOfDay(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -44,3 +51,13 @@ String statusLabel(String status) {
 }
 
 String roleLabel(String role) => role == 'main' ? 'الحساب الرئيسي' : 'حساب ثانوي';
+
+/// Confirmed invoices and invoices older than 24 hours use a muted number.
+/// Pending invoices younger than 24 hours keep their green "new" treatment.
+bool isOrderNumberMuted(OrderRow order, {DateTime? now}) {
+  if (order.status == 'confirmed') return true;
+  final created = order.createdAt;
+  if (created == null) return false;
+  final current = now ?? DateTime.now();
+  return created.isBefore(current.subtract(const Duration(hours: 24)));
+}
