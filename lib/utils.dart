@@ -1,4 +1,4 @@
-/// أدوات تنسيق وتواريخ مساعدة.
+// أدوات تنسيق وتواريخ مساعدة.
 import 'package:intl/intl.dart';
 
 final NumberFormat _money = NumberFormat('#,##0.##');

@@ -262,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SectionHeader('المواد الأكثر طلباً'),
                   Card(
                     elevation: 0,
-                    color: scheme.surfaceVariant,
+                    color: scheme.surfaceContainerHighest,
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: _loadingTop ? null : _revealTop,
@@ -352,7 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   for (final o in recent)
                     Card(
                       elevation: 0,
-                      color: scheme.surfaceVariant,
+                      color: scheme.surfaceContainerHighest,
                       child: ListTile(
                         leading: CircleAvatar(child: Text('${o.orderNumber}')),
                         title: Text(o.customerName),

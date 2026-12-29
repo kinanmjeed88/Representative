@@ -41,7 +41,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               return Card(
                 elevation: 0,
                 color: n.isRead
-                    ? scheme.surfaceVariant
+                    ? scheme.surfaceContainerHighest
                     : scheme.primaryContainer,
                 child: ListTile(
                   leading: Icon(

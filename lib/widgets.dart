@@ -22,7 +22,7 @@ class StatCard extends StatelessWidget {
     final c = color ?? scheme.primary;
     return Card(
       elevation: 0,
-      color: scheme.surfaceVariant,
+      color: scheme.surfaceContainerHighest,
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -143,7 +143,7 @@ class ActionTile extends StatelessWidget {
     final c = color ?? scheme.primary;
     return Card(
       elevation: 0,
-      color: scheme.surfaceVariant,
+      color: scheme.surfaceContainerHighest,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

@@ -261,7 +261,7 @@ class AppState extends ChangeNotifier {
     for (final r in res) {
       final name = toStr(asMap(r)['product_name']);
       if (name.isEmpty) continue;
-      agg[name] = (agg[name] ?? 0) + toInt(asMap(r)['quantity']);
+      agg[name] = (agg[name] ?? 0) + toIntValue(asMap(r)['quantity']);
     }
     final list = <TopItem>[
       for (final e in agg.entries) TopItem(e.key, e.value),

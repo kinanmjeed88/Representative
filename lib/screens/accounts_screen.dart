@@ -73,7 +73,7 @@ class AccountsScreen extends StatelessWidget {
               ];
               return Card(
                 elevation: 0,
-                color: scheme.surfaceVariant,
+                color: scheme.surfaceContainerHighest,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(

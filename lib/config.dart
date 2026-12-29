@@ -1,6 +1,6 @@
 /// إعدادات الاتصال بقاعدة بيانات Supabase (أونلاين فقط).
 const String kSupabaseUrl = 'https://qeejpdijhksxkmtzpbdj.supabase.co';
-const String kSupabaseAnonKey =
+const String kSupabasePublishableKey =
     'sb_publishable_Bi0in7x6KcRW3ILGgPbM_A_65WwcwC3';
 
 /// اسم التطبيق المعروض.

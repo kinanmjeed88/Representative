@@ -47,7 +47,7 @@ class ProductsScreen extends StatelessWidget {
               final p = app.products[i];
               return Card(
                 elevation: 0,
-                color: scheme.surfaceVariant,
+                color: scheme.surfaceContainerHighest,
                 child: ListTile(
                   leading: CircleAvatar(
                     child: Text(p.name.isEmpty ? '?' : p.name.substring(0, 1)),

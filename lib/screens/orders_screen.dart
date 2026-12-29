@@ -60,7 +60,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           final creator = app.creatorName(o.createdBy);
                           return Card(
                             elevation: 0,
-                            color: Theme.of(context).colorScheme.surfaceVariant,
+                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
                             child: ListTile(
                               leading: CircleAvatar(child: Text('${o.orderNumber}')),
                               title: Text(o.customerName),

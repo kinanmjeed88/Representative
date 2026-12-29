@@ -162,7 +162,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               for (final p in products)
                 Card(
                   elevation: 0,
-                  color: scheme.surfaceVariant,
+                  color: scheme.surfaceContainerHighest,
                   child: ListTile(
                     title: Text(p.name),
                     subtitle: Text(
@@ -189,7 +189,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               for (final c in _cart)
                 Card(
                   elevation: 0,
-                  color: scheme.surfaceVariant,
+                  color: scheme.surfaceContainerHighest,
                   child: ListTile(
                     title: Text(c.product.name),
                     subtitle: Text('${fmtMoney(c.product.price)} × ${c.quantity} = ${fmtMoney(c.lineTotal)}'),

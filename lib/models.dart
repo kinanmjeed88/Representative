@@ -1,4 +1,4 @@
-/// نماذج البيانات المطابقة لجداول Supabase.
+// نماذج البيانات المطابقة لجداول Supabase.
 
 num toNum(dynamic v) {
   if (v == null) return 0;
@@ -6,7 +6,7 @@ num toNum(dynamic v) {
   return num.tryParse(v.toString()) ?? 0;
 }
 
-int toInt(dynamic v) => toNum(v).toInt();
+int toIntValue(dynamic v) => toNum(v).toInt();
 
 String toStr(dynamic v) => v == null ? '' : v.toString();
 
@@ -104,7 +104,7 @@ class Product {
         category: toStr(m['category']),
         price: toNum(m['price']),
         unit: toStr(m['unit']).isEmpty ? 'قطعة' : toStr(m['unit']),
-        stock: toInt(m['stock']),
+        stock: toIntValue(m['stock']),
         isActive: toBool(m['is_active']),
         createdBy: m['created_by'] == null ? null : toStr(m['created_by']),
       );
@@ -186,7 +186,7 @@ class OrderRow {
 
   factory OrderRow.fromMap(Map<String, dynamic> m) => OrderRow(
         id: toStr(m['id']),
-        orderNumber: toInt(m['order_number']),
+        orderNumber: toIntValue(m['order_number']),
         customerId: m['customer_id'] == null ? null : toStr(m['customer_id']),
         customerName: toStr(m['customer_name']),
         customerPhone: toStr(m['customer_phone']),
@@ -223,7 +223,7 @@ class OrderItem {
         orderId: toStr(m['order_id']),
         productId: m['product_id'] == null ? null : toStr(m['product_id']),
         productName: toStr(m['product_name']),
-        quantity: toInt(m['quantity']),
+        quantity: toIntValue(m['quantity']),
         unitPrice: toNum(m['unit_price']),
         subtotal: toNum(m['subtotal']),
       );

@@ -65,7 +65,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                               .fold<num>(0, (s, o) => s + o.total);
                           return Card(
                             elevation: 0,
-                            color: Theme.of(context).colorScheme.surfaceVariant,
+                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
                             child: ListTile(
                               leading: CircleAvatar(
                                 child: Text(c.name.isEmpty ? '?' : c.name.substring(0, 1)),
@@ -116,7 +116,7 @@ class CustomerDetailScreen extends StatelessWidget {
             children: <Widget>[
               Card(
                 elevation: 0,
-                color: scheme.surfaceVariant,
+                color: scheme.surfaceContainerHighest,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -146,7 +146,7 @@ class CustomerDetailScreen extends StatelessWidget {
                 for (final o in orders)
                   Card(
                     elevation: 0,
-                    color: scheme.surfaceVariant,
+                    color: scheme.surfaceContainerHighest,
                     child: ListTile(
                       leading: CircleAvatar(child: Text('${o.orderNumber}')),
                       title: Text('فاتورة #${o.orderNumber}'),

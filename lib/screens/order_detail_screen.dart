@@ -64,7 +64,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           children: <Widget>[
             Card(
               elevation: 0,
-              color: scheme.surfaceVariant,
+              color: scheme.surfaceContainerHighest,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -101,7 +101,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               for (final it in _items)
                 Card(
                   elevation: 0,
-                  color: scheme.surfaceVariant,
+                  color: scheme.surfaceContainerHighest,
                   child: ListTile(
                     title: Text(it.productName),
                     subtitle: Text('${fmtMoney(it.unitPrice)} × ${it.quantity}'),
