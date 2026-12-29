@@ -44,7 +44,7 @@ void main() {
         matching: find.byType(Container),
       ),
     );
-    expect(border.height, 1);
+    expect(border.constraints?.maxHeight, 1);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
