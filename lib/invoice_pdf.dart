@@ -93,7 +93,7 @@ Future<Uint8List> buildInvoicePdf({
         pw.Container(
           padding: pw.EdgeInsets.all(12),
           decoration: pw.BoxDecoration(
-            border: pw.BoxBorder.all(width: 0.5, color: PdfColors.grey400),
+            border: pw.Border.all(width: 0.5, color: PdfColors.grey400),
             borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
           ),
           child: pw.Column(
