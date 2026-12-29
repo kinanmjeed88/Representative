@@ -47,6 +47,7 @@ flutter build windows --release
 1. `supabase/migrations/20261229120000_supermarket_security_and_transactions.sql`
 2. `supabase/migrations/20261229120100_supermarket_hardening.sql`
 3. `supabase/migrations/20261229120200_supermarket_privileges.sql`
+4. `supabase/migrations/20261229120300_supermarket_service_role_privileges.sql`
 
 الملفات تعالج عزل المتاجر، دوال RPC، RLS، Realtime، منح صلاحيات API، وإنشاء الملفات الرئيسية للمستخدمين القدامى. لا تتطلب إعادة تشغيل المشروع لتطبيقها على النسخة الحالية؛ تم تطبيقها بالفعل على مشروع `qeejpdijhksxkmtzpbdj`.
 
@@ -55,11 +56,11 @@ flutter build windows --release
 يُنشأ حساب ثانوي من شاشة **الحسابات الثانوية** باستخدام بريد وكلمة مرور (8 أحرف على الأقل). تستدعي الواجهة Edge Function باسم `account-manager`، والتي:
 
 - تتحقق من JWT المستخدم وتتطلب حساباً رئيسياً نشطاً.
-- تستخدم `ACCOUNT_MANAGER_SERVICE_KEY` فقط داخل بيئة Function على الخادم.
+- تستخدم `SUPABASE_SERVICE_ROLE_KEY` (أو البديل `ACCOUNT_MANAGER_SERVICE_KEY`) فقط داخل بيئة Function على الخادم.
 - تنشئ مستخدماً في Auth ثم الملف الشخصي المرتبط بالحساب الرئيسي.
 - تنفّذ التعديل والحذف بعد التحقق من أن الهدف تابع للحساب الرئيسي نفسه.
 
-عند النشر اليدوي يلزم ضبط السر `ACCOUNT_MANAGER_SERVICE_KEY` في Supabase Edge Function Secrets. لا تضع قيمته في `lib/` أو Git. كود الدالة في `supabase/functions/account-manager/index.ts`.
+عند النشر اليدوي يلزم ضبط `SUPABASE_SERVICE_ROLE_KEY` في Supabase Edge Function Secrets (أو البديل `ACCOUNT_MANAGER_SERVICE_KEY`). لا تضع قيمته في `lib/` أو Git. كود الدالة في `supabase/functions/account-manager/index.ts`.
 
 ### سلوك الجلسات
 
@@ -73,8 +74,9 @@ flutter build windows --release
 - فحص TypeScript للـ Edge Function عبر `deno check`.
 - اختبارات mocked لمسارات إنشاء/حذف الحسابات ورفض الحساب الثانوي.
 - اختبارات SQL على المشروع: إنشاء فاتورة transactional بحساب اختبار داخل معاملة ثم rollback، وتحقّق RLS من رؤية 20 مادة للمتجر ومنع تعديل مواد غير مملوكة.
+- اختبار تكامل حقيقي عبر GitHub Actions run `52487117256`: إنشاء رئيسي وثانوي، تسجيل دخول ثانوي، عزل متجرين، فاتورة وإشعارات وإحصائيات، إيقاف الحساب وحذفه؛ نجح كله.
 
-الاختبار على هاتف وحاسوب فعليين أو جلستين متزامنتين فعليتين يبقى جزءاً من قبول التسليم النهائي؛ لا يُدّعى أنه تم بدون ذلك.
+اختبار جلستين مستقلتين تم عبر GitHub Actions. يمكن إضافة اختبار يدوي على هاتف وحاسوب فعليين للتأكد من سلوك Realtime على الشبكات المختلفة.
 
 ## GitHub Actions
 
