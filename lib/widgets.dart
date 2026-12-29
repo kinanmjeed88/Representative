@@ -348,7 +348,7 @@ class TopBarActionButton extends StatelessWidget {
               top: 0,
               right: 0,
               child: Container(
-                key: ValueKey<int>('top-bar-badge-$badge'),
+                key: ValueKey<String>('top-bar-badge-$badge'),
                 constraints: const BoxConstraints(
                   minWidth: 18,
                   minHeight: 18,
