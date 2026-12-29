@@ -20,5 +20,10 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^4.0.0
 
+# Flutter 3.24 uses the legacy Android Gradle plugin API. Newer app_links
+# releases require the newer plugin API, so keep the compatible transitive version.
+dependency_overrides:
+  app_links: 6.2.0
+
 flutter:
   uses-material-design: true
