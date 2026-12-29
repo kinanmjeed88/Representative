@@ -34,6 +34,17 @@ void main() {
     expect(pdfVisualText('Invoice 42'), 'Invoice 42');
   });
 
+  test('PDF text normalizes mixed paragraph separators', () {
+    const shapedTitle = '\uFE96\uFEDB\uFEAD\uFE8E\uFEE3 '
+        '\uFEAE\uFE91\uFEEE\uFEB3';
+    final visual = pdfVisualText(
+      'ABC\nسوبر ماركت\r\nDEF\rG\u2029H',
+    );
+    expect(visual, 'ABC\n$shapedTitle\nDEF\nG\nH');
+    expect(pdfVisualText('A\n\nB'), 'A\n\nB');
+    expect(pdfVisualText('A\u0085B\u001CC'), 'A\nB\nC');
+  });
+
   test('invoice PDF is generated with bundled Arabic fonts', () async {
     final order = OrderRow(
       id: 'order-id',

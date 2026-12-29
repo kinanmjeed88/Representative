@@ -42,10 +42,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   Future<void> _delete(Customer customer) async {
     final app = AppState.instance;
-    final hasInvoices = app.orders.any(
-      (order) => order.customerId == customer.id,
-    );
-    if (!app.isMain && hasInvoices && !app.can(kPermDeleteOrders)) {
+    final hasInvoices = app.canAccessOrders &&
+        app.orders.any((order) => order.customerId == customer.id);
+    if (app.canAccessOrders &&
+        !app.isMain &&
+        hasInvoices &&
+        !app.can(kPermDeleteOrders)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('لا تملك صلاحية حذف الفواتير المرتبطة بالزبون.'),
@@ -102,6 +104,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
       body: ListenableBuilder(
         listenable: app,
         builder: (context, _) {
+          final canViewOrders = app.canAccessOrders;
           final list = app.customers
               .where((c) =>
                   q.isEmpty ||
@@ -132,13 +135,19 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         itemCount: list.length,
                         itemBuilder: (context, i) {
                           final customer = list[i];
-                          final orders = app.orders
-                              .where((o) => o.customerId == customer.id);
+                          final orders = canViewOrders
+                              ? app.orders
+                                  .where((o) => o.customerId == customer.id)
+                                  .toList()
+                              : <OrderRow>[];
                           final count = orders.length;
                           final total = orders.fold<num>(
                             0,
                             (sum, order) => sum + order.total,
                           );
+                          final invoiceSummary = canViewOrders
+                              ? '\nعدد الفواتير: $count • الإجمالي: ${fmtMoney(total)}'
+                              : '';
                           return Card(
                             elevation: 0,
                             color: Theme.of(context)
@@ -154,10 +163,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
                               ),
                               title: Text(customer.name),
                               subtitle: Text(
-                                '${customer.phone}\n${customer.location}\n'
-                                'عدد الفواتير: $count • الإجمالي: ${fmtMoney(total)}',
+                                '${customer.phone}\n${customer.location}'
+                                '$invoiceSummary',
                               ),
-                              isThreeLine: true,
+                              isThreeLine: canViewOrders,
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => CustomerDetailScreen(
@@ -230,10 +239,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   Future<void> _delete(Customer customer) async {
     final app = AppState.instance;
-    final hasInvoices = app.orders.any(
-      (order) => order.customerId == customer.id,
-    );
-    if (!app.isMain && hasInvoices && !app.can(kPermDeleteOrders)) {
+    final hasInvoices = app.canAccessOrders &&
+        app.orders.any((order) => order.customerId == customer.id);
+    if (app.canAccessOrders &&
+        !app.isMain &&
+        hasInvoices &&
+        !app.can(kPermDeleteOrders)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('لا تملك صلاحية حذف الفواتير المرتبطة بالزبون.'),
@@ -328,9 +339,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             (item) => item.id == widget.customer.id,
             orElse: () => widget.customer,
           );
-          final orders = app.orders
-              .where((order) => order.customerId == customer.id)
-              .toList();
+          final canViewOrders = app.canAccessOrders;
+          final orders = canViewOrders
+              ? app.orders
+                  .where((order) => order.customerId == customer.id)
+                  .toList()
+              : <OrderRow>[];
           final total = orders.fold<num>(0, (sum, order) => sum + order.total);
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -353,13 +367,20 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                       ),
                       if (customer.notes.isNotEmpty)
                         _info(context, Icons.note, 'ملاحظات', customer.notes),
-                      _info(context, Icons.receipt, 'عدد الفواتير', '${orders.length}'),
-                      _info(
-                        context,
-                        Icons.payments,
-                        'إجمالي الفواتير',
-                        '${fmtMoney(total)} د.ع',
-                      ),
+                      if (canViewOrders) ...<Widget>[
+                        _info(
+                          context,
+                          Icons.receipt,
+                          'عدد الفواتير',
+                          '${orders.length}',
+                        ),
+                        _info(
+                          context,
+                          Icons.payments,
+                          'إجمالي الفواتير',
+                          '${fmtMoney(total)} د.ع',
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -373,7 +394,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
-              if (orders.isEmpty)
+              if (!canViewOrders)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Text('لا تملك صلاحية عرض فواتير الزبون.'),
+                )
+              else if (orders.isEmpty)
                 const EmptyState(
                   icon: Icons.receipt,
                   message: 'لا توجد فواتير لهذا الزبون',

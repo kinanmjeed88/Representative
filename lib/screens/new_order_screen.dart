@@ -79,13 +79,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           break;
         }
       }
-      // Keep historical snapshots editable even if their catalogue row was
-      // removed. Such rows must be reselected or removed before saving.
+      // Keep historical snapshots visible, but mark missing catalogue rows as
+      // invalid so they must be reselected or removed before saving.
       product ??= Product(
-        id: item.productId ?? '',
+        id: '',
         name: item.productName,
         price: item.unitPrice,
-        stock: item.quantity,
+        stock: 0,
         isActive: false,
       );
       _cart.add(CartItem(product: product, quantity: item.quantity));
@@ -171,12 +171,29 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
   }
 
+  int _availableStock(Product product) =>
+      availableStockForEdit(product, widget.initialItems);
+
+  int _quantityInCart(String productId) {
+    var quantity = 0;
+    for (final item in _cart) {
+      if (item.product.id == productId) quantity += item.quantity;
+    }
+    return quantity;
+  }
+
+  String _stockLabel(Product product) {
+    final stock = _availableStock(product);
+    return stock > 0 ? 'المخزون: $stock' : 'نفد المخزون';
+  }
+
   void _increment(CartItem item) {
-    if (item.quantity >= item.product.stock) {
+    final available = _availableStock(item.product);
+    if (_quantityInCart(item.product.id) >= available) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'المخزون المتاح من ${item.product.name}: ${item.product.stock}',
+            'المخزون المتاح من ${item.product.name}: $available',
           ),
         ),
       );
@@ -195,12 +212,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     final index = _cart.indexWhere(
       (item) => item.product.id == product.id,
     );
-    final current = index < 0 ? 0 : _cart[index].quantity;
-    if (product.stock < 1 || current + quantity > product.stock) {
+    final available = _availableStock(product);
+    final current = _quantityInCart(product.id);
+    if (available < 1 || current + quantity > available) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'المخزون المتاح من ${product.name}: ${product.stock}',
+            'المخزون المتاح من ${product.name}: $available',
           ),
         ),
       );
@@ -258,7 +276,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'المخزون المتاح: ${product.stock}',
+                    'المخزون المتاح: ${_availableStock(product)}',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
@@ -557,9 +575,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                       subtitle: Text(
                         app.pricesEnabled
                             ? '${fmtMoney(product.price)} د.ع / ${product.unit}'
-                                '${product.stock > 0 ? ' • المخزون: ${product.stock}' : ' • نفد المخزون'}'
-                            : '${product.unit}'
-                                '${product.stock > 0 ? ' • المخزون: ${product.stock}' : ' • نفد المخزون'}',
+                                ' • ${_stockLabel(product)}'
+                            : '${product.unit} • ${_stockLabel(product)}',
                       ),
                       onTap: () => _showQuantitySheet(product),
                       trailing: IconButton(

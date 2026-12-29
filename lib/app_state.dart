@@ -16,6 +16,21 @@ class CartItem {
   bool get isValid => product.id.isNotEmpty;
 }
 
+/// Returns the stock available while editing an existing invoice.
+///
+/// `update_order` restores every item on the original invoice before checking
+/// the new cart. The catalogue stock therefore needs those original quantities
+/// added back, otherwise a valid edit can be rejected by the UI prematurely.
+int availableStockForEdit(Product product, Iterable<OrderItem> originalItems) {
+  var restoredQuantity = 0;
+  for (final item in originalItems) {
+    if (item.productId == product.id) {
+      restoredQuantity += item.quantity;
+    }
+  }
+  return product.stock + restoredQuantity;
+}
+
 Map<String, dynamic> asMap(dynamic value) {
   if (value is Map<String, dynamic>) return value;
   return Map<String, dynamic>.from(value as Map);
@@ -304,6 +319,26 @@ class AppState extends ChangeNotifier {
 
   // -------------------- Loading and synchronization --------------------
 
+  /// Removes cached rows when the refreshed profile no longer grants access.
+  /// This also covers permissions revoked while another screen is still open.
+  void _clearUnauthorizedData() {
+    if (!canAccessProducts) products = <Product>[];
+    if (!canAccessCustomers) customers = <Customer>[];
+    if (!canAccessOrders) orders = <OrderRow>[];
+    if (!can(kPermViewStats)) {
+      for (final key in _statCounts.keys) {
+        _statCounts[key] = 0;
+        _statTotals[key] = 0;
+      }
+    }
+    if (!isMain) {
+      subAccounts = <Profile>[];
+      notifications = <AppNotification>[];
+      _knownNotificationIds.clear();
+      _notificationProfileId = null;
+    }
+  }
+
   Future<void> refreshAll() async {
     if (profile == null || authUser == null) return;
     // Re-read the profile on every refresh so deactivating an account on
@@ -319,8 +354,10 @@ class AppState extends ChangeNotifier {
       return;
     }
     authUser = currentUser;
+    _clearUnauthorizedData();
     if (busy) {
       _refreshAgain = true;
+      notifyListeners();
       return;
     }
     busy = true;
@@ -340,6 +377,10 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       error = errorText(e);
     } finally {
+      // A profile refresh may have changed permissions while these requests
+      // were running. Never let an older response restore revoked data, even
+      // when another request failed.
+      _clearUnauthorizedData();
       busy = false;
       notifyListeners();
       if (_refreshAgain) {
@@ -363,7 +404,7 @@ class AppState extends ChangeNotifier {
         .select('*')
         .eq('id', mainProfileId)
         .maybeSingle();
-    if (result != null) mainProfile = Profile.fromMap(asMap(result));
+    mainProfile = result == null ? null : Profile.fromMap(asMap(result));
   }
 
   Future<void> _loadSubAccounts() async {
@@ -455,6 +496,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _loadStats() async {
+    // Do not retain a previous period if a later response is partial or fails.
+    for (final key in _statCounts.keys) {
+      _statCounts[key] = 0;
+      _statTotals[key] = 0;
+    }
     final result = await db.rpc<List<dynamic>>('get_order_stats');
     for (final row in result) {
       final map = asMap(row);
