@@ -1,0 +1,199 @@
+name: Temporary Supabase integration check
+on:
+  push:
+    branches: [arena/5f098bd7-representative]
+    paths: [.github/workflows/integration-temp.yml]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Exercise two Auth sessions and tenant isolation
+        env:
+          SUPABASE_URL: https://qeejpdijhksxkmtzpbdj.supabase.co
+          ANON_KEY: sb_publishable_Bi0in7x6KcRW3ILGgPbM_A_65WwcwC3
+        run: |
+          set -euo pipefail
+          suffix="$(date +%s)"
+          main_email="arena-ci-main-${suffix}@example.com"
+          other_email="arena-ci-other-${suffix}@example.com"
+          secondary_email="arena-ci-secondary-${suffix}@example.com"
+          password='ArenaTest!234'
+          response_file="/tmp/supabase-integration-response.json"
+
+          request() {
+            local method="$1"
+            local url="$2"
+            local token="$3"
+            local data="${4-}"
+            local args=(-sS -o "$response_file" -w '%{http_code}' -X "$method"
+              -H "apikey: ${ANON_KEY}" -H "Authorization: Bearer ${token}"
+              -H 'Content-Type: application/json')
+            if [[ -n "$data" ]]; then args+=(--data "$data"); fi
+            HTTP_CODE="$(curl "${args[@]}" "$url")"
+            RESPONSE_BODY="$(cat "$response_file")"
+          }
+
+          expect_code() {
+            if [[ "$HTTP_CODE" != "$1" ]]; then
+              echo "Expected HTTP $1 but got $HTTP_CODE: $RESPONSE_BODY" >&2
+              exit 1
+            fi
+          }
+
+          signup() {
+            local email="$1"
+            local display_name="$2"
+            local payload
+            payload="$(jq -n --arg email "$email" --arg password "$password" --arg name "$display_name" \
+              '{email:$email,password:$password,data:{app_role:"main",display_name:$name}}')"
+            request POST "$SUPABASE_URL/auth/v1/signup" "$ANON_KEY" "$payload"
+            if [[ "$HTTP_CODE" != "200" && "$HTTP_CODE" != "201" ]]; then
+              expect_code 200
+            fi
+            TOKEN="$(jq -r '.access_token // empty' <<<"$RESPONSE_BODY")"
+            USER_ID="$(jq -r '.user.id // .id // empty' <<<"$RESPONSE_BODY")"
+            if [[ -z "$TOKEN" || -z "$USER_ID" ]]; then
+              request POST "$SUPABASE_URL/auth/v1/token?grant_type=password" "$ANON_KEY" \
+                "$(jq -n --arg email "$email" --arg password "$password" '{email:$email,password:$password}')"
+              expect_code 200
+              TOKEN="$(jq -r '.access_token // empty' <<<"$RESPONSE_BODY")"
+              USER_ID="$(jq -r '.user.id // empty' <<<"$RESPONSE_BODY")"
+            fi
+            if [[ -z "$TOKEN" || -z "$USER_ID" ]]; then
+              echo 'Could not obtain an Auth session' >&2
+              exit 1
+            fi
+          }
+
+          signup "$main_email" 'CI Main'
+          main_token="$TOKEN"
+          main_id="$USER_ID"
+          echo "MAIN_CREATED $main_id $main_email"
+
+          signup "$other_email" 'CI Other'
+          other_token="$TOKEN"
+          other_id="$USER_ID"
+          echo "OTHER_CREATED $other_id $other_email"
+
+          create_payload="$(jq -n --arg email "$secondary_email" --arg password "$password" \
+            '{action:"create",name:"CI Worker",email:$email,password:$password,is_active:true,permissions:{can_create_order:true,can_view_products:true,can_manage_products:false,can_view_customers:true,can_view_stats:true,can_view_orders:true}}')"
+          request POST "$SUPABASE_URL/functions/v1/account-manager" "$main_token" "$create_payload"
+          expect_code 200
+          secondary_id="$(jq -r '.id // .user.id // empty' <<<"$RESPONSE_BODY")"
+          if [[ -z "$secondary_id" ]]; then
+            echo "Could not create secondary: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+          echo "SECONDARY_CREATED $secondary_id $secondary_email"
+
+          request POST "$SUPABASE_URL/auth/v1/token?grant_type=password" "$ANON_KEY" \
+            "$(jq -n --arg email "$secondary_email" --arg password "$password" '{email:$email,password:$password}')"
+          expect_code 200
+          secondary_token="$(jq -r '.access_token // empty' <<<"$RESPONSE_BODY")"
+          if [[ -z "$secondary_token" ]]; then echo 'Secondary login returned no token' >&2; exit 1; fi
+          echo 'SECONDARY_LOGIN_OK'
+
+          request GET "$SUPABASE_URL/rest/v1/products?select=id,store_id,price" "$secondary_token"
+          expect_code 200
+          product_count="$(jq 'length' <<<"$RESPONSE_BODY")"
+          if [[ "$product_count" -lt 1 ]] || [[ "$(jq --arg store "$main_id" 'all(.[]; .store_id == $store)' <<<"$RESPONSE_BODY")" != "true" ]]; then
+            echo "Secondary tenant products mismatch: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+          product_id="$(jq -r '.[0].id' <<<"$RESPONSE_BODY")"
+          product_price="$(jq -r '.[0].price' <<<"$RESPONSE_BODY")"
+          echo "SECONDARY_TENANT_PRODUCTS_OK $product_count"
+
+          request GET "$SUPABASE_URL/rest/v1/products?select=id,store_id" "$other_token"
+          expect_code 200
+          if [[ "$(jq 'length' <<<"$RESPONSE_BODY")" -lt 1 ]] || [[ "$(jq --arg store "$other_id" --arg forbidden "$main_id" 'all(.[]; .store_id == $store and .store_id != $forbidden)' <<<"$RESPONSE_BODY")" != "true" ]]; then
+            echo "Cross-tenant products leaked: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+          echo 'CROSS_TENANT_ISOLATION_OK'
+
+          order_payload="$(jq -n --arg product "$product_id" --arg phone "050${suffix: -9}" \
+            '{p_customer_name:"CI Customer",p_customer_phone:$phone,p_customer_location:"",p_notes:"",p_items:[{product_id:$product,quantity:1}]}')"
+          request POST "$SUPABASE_URL/rest/v1/rpc/create_order" "$secondary_token" "$order_payload"
+          expect_code 200
+          order_id="$(jq -r 'if type == "string" then . else (.id // .order_id // empty) end' <<<"$RESPONSE_BODY")"
+          if [[ -z "$order_id" || "$order_id" == "null" ]]; then
+            echo "Order RPC returned no id: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+          echo "ORDER_CREATED $order_id"
+
+          request GET "$SUPABASE_URL/rest/v1/orders?id=eq.${order_id}&select=id,total,created_by,store_id" "$secondary_token"
+          expect_code 200
+          if [[ "$(jq --arg order "$order_id" --arg user "$secondary_id" --arg store "$main_id" 'length == 1 and .[0].created_by == $user and .[0].store_id == $store and (.[0].total | tonumber) > 0' <<<"$RESPONSE_BODY")" != "true" ]]; then
+            echo "Order verification failed: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+
+          request GET "$SUPABASE_URL/rest/v1/order_items?order_id=eq.${order_id}&select=product_id,quantity,unit_price,subtotal,store_id" "$secondary_token"
+          expect_code 200
+          if [[ "$(jq --arg product "$product_id" --arg store "$main_id" 'length == 1 and .[0].product_id == $product and .[0].quantity == 1 and .[0].store_id == $store and (.[0].subtotal | tonumber) == (.[0].unit_price | tonumber)' <<<"$RESPONSE_BODY")" != "true" ]]; then
+            echo "Order items verification failed: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+
+          request GET "$SUPABASE_URL/rest/v1/notifications?select=id" "$secondary_token"
+          expect_code 200
+          if [[ "$(jq 'length' <<<"$RESPONSE_BODY")" != "0" ]]; then
+            echo "Secondary could read main notifications: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+          request GET "$SUPABASE_URL/rest/v1/notifications?order_id=eq.${order_id}&select=id" "$main_token"
+          expect_code 200
+          if [[ "$(jq 'length' <<<"$RESPONSE_BODY")" != "1" ]]; then
+            echo "Main notification missing: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+          echo 'ORDER_AND_NOTIFICATION_RLS_OK'
+
+          request POST "$SUPABASE_URL/rest/v1/rpc/get_order_stats" "$secondary_token" '{}'
+          expect_code 200
+          if [[ "$(jq 'length == 4 and any(.[]; .period == "today" and (.order_count | tonumber) >= 1)' <<<"$RESPONSE_BODY")" != "true" ]]; then
+            echo "Stats verification failed: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+          request POST "$SUPABASE_URL/rest/v1/rpc/get_top_items" "$secondary_token" '{"p_limit":5}'
+          expect_code 200
+          if [[ "$(jq 'length >= 1' <<<"$RESPONSE_BODY")" != "true" ]]; then
+            echo "Top items verification failed: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+          echo 'SERVER_STATS_OK'
+
+          update_payload="$(jq -n --arg id "$secondary_id" --arg email "$secondary_email" \
+            '{action:"update",id:$id,name:"CI Worker",email:$email,is_active:false,permissions:{can_create_order:true,can_view_products:true,can_view_customers:true,can_view_stats:true,can_view_orders:true}}')"
+          request POST "$SUPABASE_URL/functions/v1/account-manager" "$main_token" "$update_payload"
+          expect_code 200
+          request GET "$SUPABASE_URL/rest/v1/products?select=id" "$secondary_token"
+          expect_code 200
+          if [[ "$(jq 'length' <<<"$RESPONSE_BODY")" != "0" ]]; then
+            echo "Deactivated account retained data access: $RESPONSE_BODY" >&2
+            exit 1
+          fi
+          request POST "$SUPABASE_URL/rest/v1/rpc/create_order" "$secondary_token" "$order_payload"
+          if [[ "$HTTP_CODE" == "200" ]]; then
+            echo 'Deactivated account created an order' >&2
+            exit 1
+          fi
+          echo 'DEACTIVATION_ENforced_OK'
+
+          request POST "$SUPABASE_URL/functions/v1/account-manager" "$main_token" \
+            "$(jq -n --arg id "$secondary_id" '{action:"delete",id:$id}')"
+          expect_code 200
+          request GET "$SUPABASE_URL/rest/v1/profiles?id=eq.${secondary_id}&select=id" "$main_token"
+          expect_code 200
+          if [[ "$(jq 'length' <<<"$RESPONSE_BODY")" != "0" ]]; then
+            echo 'Secondary profile still exists after deletion' >&2
+            exit 1
+          fi
+          echo 'SECONDARY_DELETE_OK'
+          echo "TEST_CLEANUP_EMAILS $main_email $other_email $secondary_email"
+          echo "TEST_CLEANUP_IDS $main_id $other_id $secondary_id $order_id"
