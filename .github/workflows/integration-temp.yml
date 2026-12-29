@@ -80,6 +80,10 @@ jobs:
           other_id="$USER_ID"
           echo "OTHER_CREATED $other_id $other_email"
 
+          request POST "$SUPABASE_URL/functions/v1/account-debug" "$main_token" '{}'
+          echo "::error::DEBUG ${HTTP_CODE} ${RESPONSE_BODY}"
+          exit 1
+
           create_payload="$(jq -n --arg email "$secondary_email" --arg password "$password" \
             '{action:"create",name:"CI Worker",email:$email,password:$password,is_active:true,permissions:{can_create_order:true,can_view_products:true,can_manage_products:false,can_view_customers:true,can_view_stats:true,can_view_orders:true}}')"
           request POST "$SUPABASE_URL/functions/v1/account-manager" "$main_token" "$create_payload"
