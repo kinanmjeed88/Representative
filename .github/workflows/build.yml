@@ -31,13 +31,13 @@ jobs:
             python3 - <<'PY'
           from pathlib import Path
           lines = Path('/tmp/flutter-test.log').read_text(errors='replace').splitlines()
-          starts = [i for i, line in enumerate(lines) if any(token in line for token in ('Test failed', 'Some tests failed', 'Expected:', 'Actual:', 'Which:', 'TestFailure', 'find.text', 'tester.tap', 'EXCEPTION CAUGHT'))]
-          selected = set()
-          for i in starts:
-            selected.update(range(max(0, i - 8), min(len(lines), i + 45)))
-          for i in sorted(selected):
-            line = lines[i].replace('%', '%25').replace('\r', '%0D')
-            print('::error::' + line)
+          failures = [i for i, line in enumerate(lines) if 'EXCEPTION CAUGHT' in line]
+          if failures:
+            lines = lines[failures[-1]:]
+          for line in lines:
+            if any(token in line for token in ('Expected:', 'Actual:', 'Which:', 'TestFailure', 'find.text', 'tester.tap', 'package:', 'Some tests failed')):
+              line = line.replace('%', '%25').replace('\r', '%0D')
+              print('::error::' + line)
           PY
           fi
           cat /tmp/flutter-test.log
