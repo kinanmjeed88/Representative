@@ -31,11 +31,11 @@ String errorText(Object error) {
     final details = error.details;
     if (details is Map) {
       final value = details['error'] ?? details['message'];
-      message = value == null ? error.message : value.toString();
+      message = value == null ? error.toString() : value.toString();
     } else if (details != null && details.toString().isNotEmpty) {
       message = details.toString();
     } else {
-      message = error.message;
+      message = error.toString();
     }
   } else {
     message = error.toString();
