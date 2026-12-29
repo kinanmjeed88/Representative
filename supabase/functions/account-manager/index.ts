@@ -5,7 +5,10 @@
 const supabaseUrl =
   Deno.env.get("SUPABASE_URL") ??
   "https://qeejpdijhksxkmtzpbdj.supabase.co";
-const serviceRoleKey = Deno.env.get("ACCOUNT_MANAGER_SERVICE_KEY") ?? "";
+const serviceRoleKey =
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+  Deno.env.get("ACCOUNT_MANAGER_SERVICE_KEY") ??
+  "";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -68,7 +71,7 @@ async function readBody(response: Response): Promise<any> {
 
 async function main(request: Request) {
   if (!serviceRoleKey) {
-    return json({ error: "ACCOUNT_MANAGER_SERVICE_KEY is not configured" }, 500);
+    return json({ error: "Supabase service-role secret is not configured" }, 500);
   }
 
   const adminHeaders: Record<string, string> = {
