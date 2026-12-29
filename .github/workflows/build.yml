@@ -22,6 +22,23 @@ jobs:
       - run: flutter config --no-analytics
       - run: flutter pub get
       - run: flutter test
+      - name: Show failure diagnostics
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          case "${{ github.job }}" in
+            analyze) job_name="Analyze" ;;
+            android) job_name="Android APK" ;;
+            windows) job_name="Windows" ;;
+          esac
+          job_id=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" --jq ".jobs[] | select(.name == \"$job_name\") | .id" | head -n 1)
+          if [ -n "$job_id" ]; then
+            gh api "repos/${{ github.repository }}/actions/jobs/$job_id/logs" > /tmp/job-logs.txt
+            grep -E -i 'error|exception|failed|expected|actual|which:|could not|execution failed' /tmp/job-logs.txt | head -100 | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit 0
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   android:
@@ -41,6 +58,18 @@ jobs:
       - run: flutter config --no-analytics
       - run: flutter pub get
       - run: flutter build apk --release
+      - name: Show failure diagnostics
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          job_id=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" --jq '.jobs[] | select(.name == "Android APK") | .id' | head -n 1)
+          if [ -n "$job_id" ]; then
+            gh api "repos/${{ github.repository }}/actions/jobs/$job_id/logs" > /tmp/job-logs.txt
+            grep -E -i 'error|exception|failed|expected|actual|which:|could not|execution failed' /tmp/job-logs.txt | head -100 | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
@@ -60,6 +89,19 @@ jobs:
       - run: flutter config --no-analytics
       - run: flutter pub get
       - run: flutter build windows --release
+      - name: Show failure diagnostics
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          job_id=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" --jq '.jobs[] | select(.name == "Windows") | .id' | head -n 1)
+          if [ -n "$job_id" ]; then
+            gh api "repos/${{ github.repository }}/actions/jobs/$job_id/logs" > /tmp/job-logs.txt
+            grep -E -i 'error|exception|failed|expected|actual|which:|could not|execution failed' /tmp/job-logs.txt | head -100 | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
           name: windows-build
