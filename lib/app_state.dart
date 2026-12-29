@@ -94,7 +94,7 @@ class AppState extends ChangeNotifier {
       final user = res.user;
       if (user == null) return 'تعذّر إنشاء الحساب، حاول مجدداً.';
       final p = Profile(
-        id: user.id!,
+        id: user.id,
         email: email,
         displayName: name,
         role: 'main',
@@ -120,7 +120,7 @@ class AppState extends ChangeNotifier {
       final res = await db.auth.signInWithPassword(email: email, password: password);
       authUser = res.user;
       error = null;
-      await _loadProfileForAuth(res.user!.id!);
+      await _loadProfileForAuth(res.user!.id);
       if (profile == null || !profile!.isActive) {
         await db.auth.signOut();
         authUser = null;
@@ -361,8 +361,9 @@ class AppState extends ChangeNotifier {
           'notes': '',
           'created_by': profile!.id,
         }).select();
-        cust = Customer.fromMap(asMap(res.first));
-        customers.insert(0, cust!);
+        final newCustomer = Customer.fromMap(asMap(res.first));
+        cust = newCustomer;
+        customers.insert(0, newCustomer);
       } else {
         await db.from('customers').update(<String, dynamic>{
           'phone': phone.trim(),

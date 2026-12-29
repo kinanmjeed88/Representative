@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
 
 jobs:
   analyze:
@@ -23,35 +21,14 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - name: Analyze with diagnostics
-        run: |
-          set +e
-          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.log 2>&1
-          status=$?
-          cat analyze.log
-          {
-            echo '### Flutter analyze'
-            echo '```text'
-            cat analyze.log
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit $status
-      - name: Post analyzer diagnostics
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          if [ -n "$PR_NUMBER" ]; then
-            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file analyze.log
-          fi
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   android:
     name: Android APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -62,29 +39,7 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - name: Build APK with diagnostics
-        shell: bash
-        run: |
-          set +e
-          flutter build apk --release > build.log 2>&1
-          status=$?
-          cat build.log
-          {
-            echo '### Flutter build apk'
-            echo '```text'
-            cat build.log
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit $status
-      - name: Post Android build diagnostics
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          if [ -n "$PR_NUMBER" ]; then
-            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file build.log
-          fi
+      - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
@@ -103,30 +58,7 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - name: Build Windows with diagnostics
-        shell: bash
-        run: |
-          set +e
-          flutter build windows --release > build.log 2>&1
-          status=$?
-          cat build.log
-          {
-            echo '### Flutter build windows'
-            echo '```text'
-            cat build.log
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit $status
-      - name: Post Windows build diagnostics
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          if [ -n "$PR_NUMBER" ]; then
-            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file build.log
-          fi
+      - run: flutter build windows --release
       - uses: actions/upload-artifact@v4
         with:
           name: windows-build
