@@ -459,17 +459,6 @@ class AppState extends ChangeNotifier {
   num get monthTotal => _statTotals['month'] ?? 0;
   num get yearTotal => _statTotals['year'] ?? 0;
 
-  Future<List<TopItem>> topItems({int limit = 10}) async {
-    final result = await db.rpc<List<dynamic>>('get_top_items', params: <String, dynamic>{
-      'p_limit': limit,
-    });
-    final items = <TopItem>[
-      for (final row in result)
-        TopItem(toStr(asMap(row)['product_name']), toIntValue(asMap(row)['quantity'])),
-    ];
-    return items;
-  }
-
   void _startRealtime() {
     _stopRealtime();
     _pollingTimer = Timer.periodic(

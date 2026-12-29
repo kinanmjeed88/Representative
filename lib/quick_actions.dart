@@ -5,7 +5,7 @@ enum QuickAddAction { invoice, products, customer }
 
 /// A compact speed dial. Its options are deliberately declared in visual
 /// top-to-bottom order: invoice, products, customer. All controls share one
-/// translucent container, while options stay text-only with press feedback.
+/// container: translucent while closed and opaque while the options are open.
 class QuickAddFloatingButton extends StatefulWidget {
   const QuickAddFloatingButton({
     super.key,
@@ -70,7 +70,7 @@ class _QuickAddFloatingButtonState extends State<QuickAddFloatingButton> {
     return Container(
       key: const ValueKey<String>('quick-add-container'),
       decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.16),
+        color: _open ? scheme.surface : scheme.primary.withOpacity(0.16),
         border: Border.all(color: scheme.primary.withOpacity(0.22)),
         borderRadius: BorderRadius.circular(16),
       ),

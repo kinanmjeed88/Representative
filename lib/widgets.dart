@@ -92,7 +92,7 @@ class StatCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
-                            fontSize: 11,
+                            fontSize: 13,
                           ),
                     ),
                     const SizedBox(height: 1),
@@ -103,7 +103,7 @@ class StatCard extends StatelessWidget {
                       style: Theme.of(context)
                           .textTheme
                           .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
+                          ?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
                     ),
                     if (subtitle != null) ...<Widget>[
                       const SizedBox(height: 1),
@@ -114,7 +114,7 @@ class StatCard extends StatelessWidget {
                         style: Theme.of(context)
                             .textTheme
                             .labelSmall
-                            ?.copyWith(fontSize: 10),
+                            ?.copyWith(fontSize: 12),
                       ),
                     ],
                   ],

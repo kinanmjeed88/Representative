@@ -18,36 +18,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _showTop = false;
-  bool _loadingTop = false;
-  List<TopItem> _top = <TopItem>[];
-
   @override
   void initState() {
     super.initState();
     AppState.instance.refreshAll();
-  }
-
-  Future<void> _revealTop() async {
-    if (_showTop) return;
-    setState(() => _loadingTop = true);
-    try {
-      final t = await AppState.instance.topItems();
-      if (mounted) {
-        setState(() {
-          _top = t;
-          _showTop = true;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذّر تحميل الإحصائية: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _loadingTop = false);
-    }
   }
 
   void _openQuickAction(QuickAddAction action) {
@@ -191,40 +165,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
 
-                // ---------- إحصائية مخفية: المواد الأكثر طلباً ----------
-                if (can(kPermViewStats) || app.isMain) ...<Widget>[
-                  const SectionHeader('المواد الأكثر طلباً'),
-                  Card(
-                    elevation: 0,
-                    color: scheme.surfaceContainerHighest,
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: _loadingTop ? null : _revealTop,
-                      child: Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: _showTop
-                            ? _buildTopList(context)
-                            : Row(
-                                children: <Widget>[
-                                  Icon(Icons.lock_outline, color: scheme.primary),
-                                  const SizedBox(width: 12),
-                                  const Expanded(
-                                    child: Text('إحصائية مخفية — اضغط لعرض المواد الأكثر طلباً'),
-                                  ),
-                                  _loadingTop
-                                      ? const SizedBox(
-                                          height: 18,
-                                          width: 18,
-                                          child: CircularProgressIndicator(strokeWidth: 2),
-                                        )
-                                      : const Icon(Icons.touch_app),
-                                ],
-                              ),
-                      ),
-                    ),
-                  ),
-                ],
-
                 // ---------- أحدث الفواتير ----------
                 if (recent.isNotEmpty) ...<Widget>[
                   const SectionHeader('أحدث الفواتير'),
@@ -257,77 +197,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildTopList(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    if (_top.isEmpty) {
-      return const Text('لا توجد بيانات طلبات بعد.');
-    }
-    final max = _top.first.quantity;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Icon(Icons.bar_chart, color: scheme.primary),
-            const SizedBox(width: 8),
-            const Text(
-              'المواد الأكثر طلباً',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const Spacer(),
-            IconButton(
-              tooltip: 'إخفاء',
-              icon: const Icon(Icons.visibility_off),
-              onPressed: () => setState(() => _showTop = false),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        for (var i = 0; i < _top.length; i++)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: <Widget>[
-                SizedBox(
-                  width: 26,
-                  child: Text(
-                    '${i + 1}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: scheme.primary,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 3,
-                  child: Text(_top[i].name, overflow: TextOverflow.ellipsis),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(
-                      value: max == 0 ? 0 : _top[i].quantity / max,
-                      minHeight: 8,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 42,
-                  child: Text(
-                    '${_top[i].quantity}',
-                    textAlign: TextAlign.end,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }

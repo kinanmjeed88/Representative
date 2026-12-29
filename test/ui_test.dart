@@ -102,6 +102,32 @@ void main() {
     expect(tester.getSize(cards.at(0)).height,
         lessThanOrEqualTo(StatCard.cardHeight));
     expect(
+      tester.getSize(find.byType(StatCard).first).height,
+      StatCard.cardHeight,
+    );
+    final firstCard = find.byType(StatCard).first;
+    expect(
+      tester.widget<Text>(
+        find.descendant(of: firstCard, matching: find.text('طلبات اليوم')),
+      ).style?.fontSize,
+      13,
+    );
+    expect(
+      tester.widget<Text>(
+        find.descendant(of: firstCard, matching: find.text('4')),
+      ).style?.fontSize,
+      20,
+    );
+    expect(
+      tester.widget<Text>(
+        find.descendant(
+          of: firstCard,
+          matching: find.text('1,200 د.ع'),
+        ),
+      ).style?.fontSize,
+      12,
+    );
+    expect(
       find.descendant(
         of: find.byType(ActionTile),
         matching: find.byType(Card),

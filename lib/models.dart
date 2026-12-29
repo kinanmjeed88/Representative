@@ -318,9 +318,3 @@ class AppNotification {
         storeId: storeId,
       );
 }
-
-class TopItem {
-  TopItem(this.name, this.quantity);
-  final String name;
-  final int quantity;
-}

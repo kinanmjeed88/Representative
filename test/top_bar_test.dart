@@ -125,7 +125,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('quick options use translucent containers and InkWell feedback',
+  testWidgets('quick options use an opaque open container and InkWell feedback',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -144,9 +144,11 @@ void main() {
     );
     expect(quickContainer, findsOneWidget);
     final containerWidget = tester.widget<Container>(quickContainer);
-    final decoration = containerWidget.decoration;
-    expect(decoration, isA<BoxDecoration>());
-    expect((decoration as BoxDecoration).color, isNotNull);
+    final closedDecoration = containerWidget.decoration;
+    expect(closedDecoration, isA<BoxDecoration>());
+    final closedColor = (closedDecoration as BoxDecoration).color;
+    expect(closedColor, isNotNull);
+    expect(closedColor!.alpha, lessThan(255));
     expect(
       find.descendant(of: quickContainer, matching: addButton),
       findsOneWidget,
@@ -154,6 +156,9 @@ void main() {
 
     await tester.tap(addButton);
     await tester.pump();
+    final openDecoration = tester.widget<Container>(quickContainer).decoration;
+    expect(openDecoration, isA<BoxDecoration>());
+    expect((openDecoration as BoxDecoration).color!.alpha, 255);
     final options = <Finder>[
       find.byKey(const ValueKey<String>('quick-action-invoice')),
       find.byKey(const ValueKey<String>('quick-action-products')),
