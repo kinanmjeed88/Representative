@@ -2,7 +2,6 @@ name: Build Android & Windows
 
 on:
   push:
-    branches: ['*']
   pull_request:
   workflow_dispatch:
 
