@@ -151,7 +151,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             Switch(
-                              visualDensity: VisualDensity.compact,
                               value: p.isActive,
                               onChanged: (v) => app.saveProduct(
                                 id: p.id,

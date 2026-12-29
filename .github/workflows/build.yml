@@ -22,24 +22,7 @@ jobs:
       - run: flutter config --no-analytics
       - run: flutter pub get
       - run: flutter test
-      - run: |
-          set +e
-          flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/representative-analyze.log 2>&1
-          code=$?
-          echo "::notice::analyze_exit=$code"
-          echo "::notice::analyze_log_lines=$(wc -l < /tmp/representative-analyze.log)"
-          if [ "$code" -ne 0 ]; then
-            grep -E 'error|Error|ERROR|warning|Warning' /tmp/representative-analyze.log | while IFS= read -r line; do
-              echo "::error::$line"
-            done
-          fi
-          exit "$code"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: analyze-log
-          path: /tmp/representative-analyze.log
-          if-no-files-found: warn
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   android:
     name: Android APK
