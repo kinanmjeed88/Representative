@@ -21,15 +21,7 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: |
-          set +e
-          flutter test > /tmp/flutter-test.log 2>&1
-          status=$?
-          cat /tmp/flutter-test.log
-          if [ "$status" -ne 0 ]; then
-            grep -E -i 'error|exception|failed|expected|actual|which:|test .* failed' /tmp/flutter-test.log | head -100 | while IFS= read -r line; do echo "::error::$line"; done
-          fi
-          exit "$status"
+      - run: flutter test
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   android:
@@ -48,15 +40,7 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: |
-          set +e
-          flutter build apk --release > /tmp/flutter-android.log 2>&1
-          status=$?
-          cat /tmp/flutter-android.log
-          if [ "$status" -ne 0 ]; then
-            grep -E -i 'error|exception|failed|expected|actual|which:|could not|execution failed|e: ' /tmp/flutter-android.log | head -100 | while IFS= read -r line; do echo "::error::$line"; done
-          fi
-          exit "$status"
+      - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
@@ -75,16 +59,7 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - shell: bash
-        run: |
-          set +e
-          flutter build windows --release > /tmp/flutter-windows.log 2>&1
-          status=$?
-          cat /tmp/flutter-windows.log
-          if [ "$status" -ne 0 ]; then
-            grep -E -i 'error|exception|failed|expected|actual|which:|could not|execution failed|e: ' /tmp/flutter-windows.log | head -100 | while IFS= read -r line; do echo "::error::$line"; done
-          fi
-          exit "$status"
+      - run: flutter build windows --release
       - uses: actions/upload-artifact@v4
         with:
           name: windows-build
