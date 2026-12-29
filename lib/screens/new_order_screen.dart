@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_navigation.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../utils.dart';
@@ -111,7 +112,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         .where((p) => q.isEmpty || normalize(p.name).contains(q))
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('فاتورة طلب جديدة')),
+      drawer: const AppDrawer(),
+      appBar: const AppPageAppBar(title: Text('فاتورة طلب جديدة')),
       body: ListenableBuilder(
         listenable: app,
         builder: (context, _) => ListView(

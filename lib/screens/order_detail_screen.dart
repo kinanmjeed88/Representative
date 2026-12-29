@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
+import '../app_navigation.dart';
 import '../app_state.dart';
 import '../invoice_pdf.dart';
 import '../models.dart';
@@ -89,8 +90,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final current = app.orders.where((o) => o.id == widget.order.id).toList();
     final o = current.isEmpty ? widget.order : current.first;
     final creator = app.displayCreator(o);
+    final info = <_OrderInfo>[
+      _OrderInfo(Icons.person, 'الزبون', o.customerName),
+      _OrderInfo(Icons.phone, 'الهاتف', o.customerPhone),
+      _OrderInfo(Icons.location_on, 'الموقع', o.customerLocation),
+      _OrderInfo(Icons.schedule, 'التاريخ', fmtDateTime(o.createdAt)),
+      _OrderInfo(Icons.info_outline, 'الحالة', statusLabel(o.status)),
+      _OrderInfo(Icons.badge, 'بواسطة', creator),
+      if (o.notes.isNotEmpty)
+        _OrderInfo(Icons.note, 'ملاحظات', o.notes),
+    ];
     return Scaffold(
-      appBar: AppBar(
+      drawer: const AppDrawer(),
+      appBar: AppPageAppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
@@ -117,7 +129,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       body: ListenableBuilder(
         listenable: app,
         builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           children: <Widget>[
             Row(
               children: <Widget>[
@@ -134,7 +146,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     label: const Text('طباعة A4'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: _pdfBusy ? null : () => _runPdfAction(o, false),
@@ -153,27 +165,32 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               Text('تعذّر تحميل المواد: $_loadError'),
               TextButton(onPressed: _load, child: const Text('إعادة المحاولة')),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             Card(
               elevation: 0,
               color: scheme.surfaceContainerHighest,
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _row(context, Icons.person, 'الزبون', o.customerName),
-                    _row(context, Icons.phone, 'الهاتف', o.customerPhone),
-                    _row(context, Icons.location_on, 'الموقع', o.customerLocation),
-                    _row(context, Icons.schedule, 'التاريخ', fmtDateTime(o.createdAt)),
-                    if (creator.isNotEmpty) _row(context, Icons.badge, 'بواسطة', creator),
-                    _row(context, Icons.info_outline, 'الحالة', statusLabel(o.status)),
-                    if (o.notes.isNotEmpty) _row(context, Icons.note, 'ملاحظات', o.notes),
+                    for (var i = 0; i < 6; i += 3)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          for (final entry in info.sublist(i, i + 3))
+                            Expanded(child: _infoCell(context, entry)),
+                        ],
+                      ),
+                    if (info.length > 6) ...<Widget>[
+                      const SizedBox(height: 2),
+                      _infoCell(context, info[6]),
+                    ],
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             Text(
               'قائمة المواد',
               style: Theme.of(context)
@@ -181,7 +198,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   .titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(24),
@@ -195,6 +212,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   elevation: 0,
                   color: scheme.surfaceContainerHighest,
                   child: ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 2,
+                    ),
                     title: Text(it.productName),
                     subtitle: Text(
                       app.pricesEnabled
@@ -209,10 +231,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         : null,
                   ),
                 ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             if (app.pricesEnabled)
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: scheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
@@ -235,17 +257,36 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
-  Widget _row(BuildContext context, IconData icon, String label, String value) {
+  Widget _infoCell(BuildContext context, _OrderInfo info) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 8),
-          Text('$label: ', style: const TextStyle(fontWeight: FontWeight.w600)),
-          Expanded(child: Text(value.isEmpty ? '—' : value)),
+          Icon(
+            info.icon,
+            size: 16,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              '${info.label}: ${info.value.isEmpty ? '—' : info.value}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+class _OrderInfo {
+  const _OrderInfo(this.icon, this.label, this.value);
+
+  final IconData icon;
+  final String label;
+  final String value;
 }

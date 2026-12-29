@@ -1,19 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../app_navigation.dart';
 import '../app_state.dart';
 import '../app_theme.dart';
 import '../config.dart';
 import '../models.dart';
+import '../navigation.dart';
 import '../utils.dart';
 import '../widgets.dart';
-import 'accounts_screen.dart';
-import 'customers_screen.dart';
-import 'new_order_screen.dart';
-import 'notifications_screen.dart';
-import 'order_detail_screen.dart';
-import 'orders_screen.dart';
-import 'products_screen.dart';
-import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -55,25 +49,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _open(Widget screen) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
-  }
-
-  Future<void> _confirmLogout() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('تسجيل الخروج'),
-        content: const Text('هل تريد تسجيل الخروج من الحساب؟'),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('خروج')),
-        ],
-      ),
-    );
-    if (ok == true) await AppState.instance.signOut();
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = AppState.instance;
@@ -86,37 +61,38 @@ class _HomeScreenState extends State<HomeScreen> {
         final can = (String k) => p.can(k);
         final recent = can(kPermViewOrders) ? app.orders.take(5).toList() : <OrderRow>[];
         return Scaffold(
+          drawer: const AppDrawer(),
           appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            leading: const AppMenuButton(),
+            title: Row(
               children: <Widget>[
-                Text(
-                  kAppName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 18),
-                ),
-                Text(
-                  '${p.displayName} • ${roleLabel(p.role)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                const StoreLogo(size: 38),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        kAppName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      Text(
+                        '${p.displayName} • ${roleLabel(p.role)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-            actions: <Widget>[
-              const ThemeModeToggle(),
-              IconButton(
-                tooltip: 'الإعدادات',
-                icon: const Icon(Icons.settings),
-                onPressed: () => _open(const SettingsScreen()),
-              ),
-              IconButton(
-                tooltip: 'تسجيل الخروج',
-                icon: const Icon(Icons.logout),
-                onPressed: _confirmLogout,
-              ),
-            ],
+            actions: const <Widget>[ThemeModeToggle()],
           ),
           body: RefreshIndicator(
             onRefresh: app.refreshAll,
@@ -214,62 +190,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
 
-                // ---------- الأزرار ----------
-                const SectionHeader('الإجراءات'),
-                ActionGrid(
-                  children: <Widget>[
-                    if (can(kPermCreateOrder))
-                      ActionTile(
-                        icon: Icons.receipt,
-                        label: 'فاتورة جديدة',
-                        color: scheme.primary,
-                        onTap: () => _open(const NewOrderScreen()),
-                      ),
-                    if (can(kPermViewCustomers))
-                      ActionTile(
-                        icon: Icons.people,
-                        label: 'الزبائن',
-                        color: Colors.blue,
-                        onTap: () => _open(const CustomersScreen()),
-                      ),
-                    if (can(kPermViewOrders))
-                      ActionTile(
-                        icon: Icons.list_alt,
-                        label: 'الفواتير',
-                        color: Colors.purple,
-                        onTap: () => _open(const OrdersScreen()),
-                      ),
-                    if (app.isMain)
-                      ActionTile(
-                        icon: Icons.group,
-                        label: 'الحسابات الثانوية',
-                        color: Colors.brown,
-                        onTap: () => _open(const AccountsScreen()),
-                      ),
-                    if (can(kPermViewProducts))
-                      ActionTile(
-                        icon: Icons.inventory,
-                        label: 'المواد',
-                        color: Colors.green,
-                        onTap: () => _open(const ProductsScreen()),
-                      ),
-                    if (app.isMain)
-                      ActionTile(
-                        icon: Icons.notifications,
-                        label: 'الإشعارات',
-                        color: Colors.deepOrange,
-                        badge: app.unreadNotifications,
-                        onTap: () => _open(const NotificationsScreen()),
-                      ),
-                    ActionTile(
-                      icon: Icons.settings,
-                      label: 'الإعدادات',
-                      color: scheme.primary,
-                      onTap: () => _open(const SettingsScreen()),
-                    ),
-                  ],
-                ),
-
                 // ---------- أحدث الفواتير ----------
                 if (recent.isNotEmpty) ...<Widget>[
                   const SectionHeader('أحدث الفواتير'),
@@ -290,7 +210,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               )
                             : null,
-                        onTap: () => _open(OrderDetailScreen(order: o)),
+                        onTap: () => Navigator.of(context).pushNamed(
+                          AppRoutes.order,
+                          arguments: o,
+                        ),
                       ),
                     ),
                 ],

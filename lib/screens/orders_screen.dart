@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_navigation.dart';
 import '../app_state.dart';
 import '../utils.dart';
 import '../widgets.dart';
@@ -26,7 +27,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final app = AppState.instance;
     final q = normalize(_search.text);
     return Scaffold(
-      appBar: AppBar(title: const Text('جميع الفواتير')),
+      drawer: const AppDrawer(),
+      appBar: const AppPageAppBar(title: Text('جميع الفواتير')),
       body: ListenableBuilder(
         listenable: app,
         builder: (context, _) {

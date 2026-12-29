@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_navigation.dart';
 import '../app_state.dart';
 import '../config.dart';
 import '../models.dart';
@@ -63,7 +64,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final canManage = app.isMain ||
         (app.profile?.can(kPermManageProducts) ?? false);
     return Scaffold(
-      appBar: AppBar(
+      drawer: const AppDrawer(),
+      appBar: AppPageAppBar(
         title: _searchOpen
             ? TextField(
                 controller: _search,

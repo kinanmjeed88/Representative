@@ -25,6 +25,18 @@ void main() {
       ),
     ];
 
+    // PDF Table children are laid out LTR by the pdf package. The last
+    // child must be the Arabic product column so it is visually on the right.
+    expect(invoiceTableHeaders(true), <String>[
+      'الإجمالي',
+      'السعر',
+      'الكمية',
+      'المادة',
+    ]);
+    expect(invoiceTableHeaders(false), <String>['الكمية', 'المادة']);
+    expect(invoiceTableCells(items.first, true).last, 'ماء');
+    expect(invoiceTableCells(items.first, false).last, 'ماء');
+
     final bytes = await buildInvoicePdf(
       order: order,
       items: items,

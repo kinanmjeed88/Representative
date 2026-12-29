@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_navigation.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../utils.dart';
@@ -27,7 +28,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
     final app = AppState.instance;
     final q = normalize(_search.text);
     return Scaffold(
-      appBar: AppBar(title: const Text('الزبائن وفواتيرهم')),
+      drawer: const AppDrawer(),
+      appBar: const AppPageAppBar(title: Text('الزبائن وفواتيرهم')),
       body: ListenableBuilder(
         listenable: app,
         builder: (context, _) {
@@ -103,7 +105,8 @@ class CustomerDetailScreen extends StatelessWidget {
     final app = AppState.instance;
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(customer.name)),
+      drawer: const AppDrawer(),
+      appBar: AppPageAppBar(title: Text(customer.name)),
       body: ListenableBuilder(
         listenable: app,
         builder: (context, _) {

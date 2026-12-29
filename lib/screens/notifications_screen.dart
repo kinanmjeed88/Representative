@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_navigation.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../utils.dart';
@@ -44,7 +45,8 @@ class NotificationsScreen extends StatelessWidget {
     final app = AppState.instance;
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('الإشعارات')),
+      drawer: const AppDrawer(),
+      appBar: const AppPageAppBar(title: Text('الإشعارات')),
       body: ListenableBuilder(
         listenable: app,
         builder: (context, _) {

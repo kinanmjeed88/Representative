@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app_navigation.dart';
 import '../app_state.dart';
 import '../config.dart';
 import '../models.dart';
@@ -58,7 +59,8 @@ class AccountsScreen extends StatelessWidget {
     final app = AppState.instance;
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('الحسابات الثانوية')),
+      drawer: const AppDrawer(),
+      appBar: const AppPageAppBar(title: Text('الحسابات الثانوية')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(context),
         icon: const Icon(Icons.person_add),

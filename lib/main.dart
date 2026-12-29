@@ -5,8 +5,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_state.dart';
 import 'app_theme.dart';
 import 'config.dart';
+import 'models.dart';
+import 'navigation.dart';
+import 'screens/accounts_screen.dart';
 import 'screens/auth_screen.dart';
+import 'screens/customers_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/new_order_screen.dart';
+import 'screens/notifications_screen.dart';
+import 'screens/order_detail_screen.dart';
+import 'screens/orders_screen.dart';
+import 'screens/products_screen.dart';
+import 'screens/settings_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +27,52 @@ Future<void> main() async {
   );
   await AppThemeController.instance.load();
   runApp(const SuperMartApp());
+}
+
+Route<dynamic>? _onGenerateRoute(RouteSettings settings) {
+  final arguments = settings.arguments;
+  Widget? page;
+
+  switch (settings.name) {
+    case AppRoutes.newOrder:
+      page = const NewOrderScreen();
+      break;
+    case AppRoutes.customers:
+      page = const CustomersScreen();
+      break;
+    case AppRoutes.customer:
+      if (arguments is Customer) {
+        page = CustomerDetailScreen(customer: arguments);
+      }
+      break;
+    case AppRoutes.orders:
+      page = const OrdersScreen();
+      break;
+    case AppRoutes.order:
+      if (arguments is OrderRow) {
+        page = OrderDetailScreen(order: arguments);
+      }
+      break;
+    case AppRoutes.products:
+      page = const ProductsScreen();
+      break;
+    case AppRoutes.accounts:
+      page = const AccountsScreen();
+      break;
+    case AppRoutes.notifications:
+      page = const NotificationsScreen();
+      break;
+    case AppRoutes.settings:
+      page = const SettingsScreen();
+      break;
+  }
+
+  final result = page;
+  if (result == null) return null;
+  return MaterialPageRoute<void>(
+    settings: settings,
+    builder: (_) => result,
+  );
 }
 
 class SuperMartApp extends StatelessWidget {
@@ -41,6 +97,7 @@ class SuperMartApp extends StatelessWidget {
           darkTheme: buildAppTheme(Brightness.dark),
           themeMode: AppThemeController.instance.mode,
           home: const _Root(),
+          onGenerateRoute: _onGenerateRoute,
         );
       },
     );

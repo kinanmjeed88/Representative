@@ -7,8 +7,24 @@ import 'package:pdf/widgets.dart' as pw;
 import 'models.dart';
 import 'utils.dart';
 
-/// Builds a printable A4 invoice entirely from the server-loaded order rows.
-/// The font is bundled so Arabic text does not depend on a device font download.
+/// The PDF Table widget lays its children out from left to right even when the
+/// page direction is RTL. These lists are therefore in visual right-to-left
+/// order: the product column is the last child and appears on the right.
+List<String> invoiceTableHeaders(bool showPrices) => showPrices
+    ? <String>['الإجمالي', 'السعر', 'الكمية', 'المادة']
+    : <String>['الكمية', 'المادة'];
+
+List<String> invoiceTableCells(OrderItem item, bool showPrices) => showPrices
+    ? <String>[
+        '${fmtMoney(item.subtotal)} د.ع',
+        '${fmtMoney(item.unitPrice)} د.ع',
+        '${item.quantity}',
+        item.productName,
+      ]
+    : <String>['${item.quantity}', item.productName];
+
+/// Builds the same printable A4 document for both the print dialog and PDF
+/// export. The font is bundled so Arabic text does not depend on a device font.
 Future<Uint8List> buildInvoicePdf({
   required OrderRow order,
   required List<OrderItem> items,
@@ -44,37 +60,60 @@ Future<Uint8List> buildInvoicePdf({
 
   pw.Widget cell(String value, {bool isBold = false}) {
     return pw.Padding(
-      padding: pw.EdgeInsets.all(6),
-      child: text(value, isBold: isBold),
+      padding: pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      child: text(value, size: 9, isBold: isBold),
     );
   }
 
-  pw.Widget infoRow(String label, String value) {
+  /// A label and its answer stay adjacent; the three cells in each Row are
+  /// laid out right-to-left by the PDF package's inherited direction.
+  pw.Widget infoCell(String label, String value) {
     return pw.Padding(
-      padding: pw.EdgeInsets.symmetric(vertical: 3),
-      child: pw.Row(
+      padding: pw.EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      child: text(
+        '$label: ${value.isEmpty ? '—' : value}',
+        size: 9,
+      ),
+    );
+  }
+
+  final invoiceDate = fmtDateTime(order.createdAt);
+  final primaryInfo = <List<String>>[
+    <String>['الزبون', order.customerName],
+    <String>['الهاتف', order.customerPhone],
+    <String>['الموقع', order.customerLocation],
+    <String>['التاريخ', invoiceDate],
+    <String>['الحالة', statusLabel(order.status)],
+    <String>['بواسطة', creatorName],
+  ];
+  final infoRows = <pw.Widget>[];
+  for (var i = 0; i < primaryInfo.length; i += 3) {
+    infoRows.add(
+      pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: <pw.Widget>[
-          pw.Expanded(
-            flex: 1,
-            child: text(label, isBold: true),
-          ),
-          pw.Expanded(
-            flex: 3,
-            child: text(value),
-          ),
+          for (final entry in primaryInfo.sublist(i, i + 3))
+            pw.Expanded(child: infoCell(entry[0], entry[1])),
         ],
       ),
     );
+    if (i + 3 < primaryInfo.length) {
+      infoRows.add(const pw.SizedBox(height: 2));
+    }
+  }
+  if (order.notes.isNotEmpty) {
+    infoRows.add(const pw.SizedBox(height: 2));
+    infoRows.add(infoCell('ملاحظات', order.notes));
   }
 
   document.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       textDirection: pw.TextDirection.rtl,
-      margin: pw.EdgeInsets.all(36),
+      margin: pw.EdgeInsets.all(30),
       build: (context) => <pw.Widget>[
         pw.Container(
-          padding: pw.EdgeInsets.all(16),
+          padding: pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: pw.BoxDecoration(
             color: PdfColors.grey200,
             borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
@@ -82,107 +121,108 @@ Future<Uint8List> buildInvoicePdf({
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: <pw.Widget>[
-              text('سوبر ماركت', size: 20, isBold: true),
-              pw.SizedBox(height: 5),
-              text('فاتورة رقم #${order.orderNumber}', size: 16, isBold: true),
-              pw.SizedBox(height: 5),
-              text('فاتورة إلكترونية — مقاس A4', size: 10),
+              text(
+                'سوبر ماركت',
+                size: 20,
+                isBold: true,
+                align: pw.TextAlign.center,
+              ),
+              const pw.SizedBox(height: 2),
+              text(
+                'فاتورة رقم #${order.orderNumber}',
+                size: 15,
+                isBold: true,
+                align: pw.TextAlign.center,
+              ),
+              const pw.SizedBox(height: 2),
+              text(
+                'التاريخ: ${invoiceDate.isEmpty ? '—' : invoiceDate}',
+                size: 10,
+                align: pw.TextAlign.center,
+              ),
             ],
           ),
         ),
-        pw.SizedBox(height: 18),
+        const pw.SizedBox(height: 10),
         pw.Container(
-          padding: pw.EdgeInsets.all(12),
+          padding: pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: pw.BoxDecoration(
             border: pw.Border.all(width: 0.5, color: PdfColors.grey400),
             borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
           ),
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: <pw.Widget>[
-              infoRow('الزبون', order.customerName),
-              infoRow('الهاتف', order.customerPhone),
-              infoRow('الموقع', order.customerLocation),
-              infoRow('التاريخ', fmtDateTime(order.createdAt)),
-              infoRow('الحالة', statusLabel(order.status)),
-              if (creatorName.isNotEmpty) infoRow('بواسطة', creatorName),
-              if (order.notes.isNotEmpty) infoRow('ملاحظات', order.notes),
-            ],
+            children: infoRows,
           ),
         ),
-        pw.SizedBox(height: 18),
-        text('قائمة المواد', size: 14, isBold: true),
-        pw.SizedBox(height: 8),
+        const pw.SizedBox(height: 10),
+        pw.Align(
+          alignment: pw.Alignment.center,
+          child: text(
+            'قائمة المواد',
+            size: 13,
+            isBold: true,
+            align: pw.TextAlign.center,
+          ),
+        ),
+        const pw.SizedBox(height: 4),
         pw.Table(
           columnWidths: showPrices
               ? <int, pw.TableColumnWidth>{
-                  0: pw.FlexColumnWidth(2.2),
-                  1: pw.FlexColumnWidth(0.7),
-                  2: pw.FlexColumnWidth(1.2),
-                  3: pw.FlexColumnWidth(1.2),
+                  0: pw.FlexColumnWidth(1.2),
+                  1: pw.FlexColumnWidth(1.2),
+                  2: pw.FlexColumnWidth(0.7),
+                  3: pw.FlexColumnWidth(2.2),
                 }
               : <int, pw.TableColumnWidth>{
-                  0: pw.FlexColumnWidth(3),
-                  1: pw.FlexColumnWidth(1),
+                  0: pw.FlexColumnWidth(1),
+                  1: pw.FlexColumnWidth(3),
                 },
           border: pw.TableBorder.all(width: 0.4, color: PdfColors.grey400),
           children: <pw.TableRow>[
             pw.TableRow(
-              children: showPrices
-                  ? <pw.Widget>[
-                      cell('المادة', isBold: true),
-                      cell('الكمية', isBold: true),
-                      cell('السعر', isBold: true),
-                      cell('الإجمالي', isBold: true),
-                    ]
-                  : <pw.Widget>[
-                      cell('المادة', isBold: true),
-                      cell('الكمية', isBold: true),
-                    ],
+              children: invoiceTableHeaders(showPrices)
+                  .map((value) => cell(value, isBold: true))
+                  .toList(),
             ),
             ...items.map(
               (item) => pw.TableRow(
-                children: showPrices
-                    ? <pw.Widget>[
-                        cell(item.productName),
-                        cell('${item.quantity}'),
-                        cell('${fmtMoney(item.unitPrice)} د.ع'),
-                        cell('${fmtMoney(item.subtotal)} د.ع'),
-                      ]
-                    : <pw.Widget>[
-                        cell(item.productName),
-                        cell('${item.quantity}'),
-                      ],
+                children: invoiceTableCells(item, showPrices)
+                    .map((value) => cell(value))
+                    .toList(),
               ),
             ),
           ],
         ),
         if (items.isEmpty) ...<pw.Widget>[
-          pw.SizedBox(height: 8),
-          text('لا توجد مواد محفوظة لهذه الفاتورة'),
+          const pw.SizedBox(height: 4),
+          text('لا توجد مواد محفوظة لهذه الفاتورة', size: 9),
         ],
-        pw.SizedBox(height: 18),
+        const pw.SizedBox(height: 10),
         if (showPrices)
           pw.Align(
             alignment: pw.Alignment.centerRight,
-          child: pw.Container(
-            width: 230,
-            padding: pw.EdgeInsets.all(12),
-            decoration: pw.BoxDecoration(
-              color: PdfColors.grey200,
-              borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
-            ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: <pw.Widget>[
-                text('المجموع الكلي', size: 13, isBold: true),
-                text('${fmtMoney(order.total)} د.ع', size: 15, isBold: true),
-              ],
+            child: pw.Container(
+              width: 220,
+              padding: pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: pw.BoxDecoration(
+                color: PdfColors.grey200,
+                borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
+              ),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: <pw.Widget>[
+                  text('المجموع الكلي', size: 12, isBold: true),
+                  text('${fmtMoney(order.total)} د.ع', size: 14, isBold: true),
+                ],
+              ),
             ),
           ),
+        const pw.SizedBox(height: 12),
+        pw.Align(
+          alignment: pw.Alignment.center,
+          child: text('شكراً لتعاملكم معنا', size: 10, align: pw.TextAlign.center),
         ),
-        pw.SizedBox(height: 24),
-        text('شكراً لتعاملكم معنا', size: 11),
       ],
     ),
   );

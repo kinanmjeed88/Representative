@@ -3,6 +3,44 @@ import 'package:flutter/material.dart';
 import 'models.dart';
 import 'utils.dart';
 
+/// The same bundled store mark is used in the app, authentication screen, and
+/// side menu; platform launcher icons are generated from this asset as well.
+class StoreLogo extends StatelessWidget {
+  const StoreLogo({super.key, this.size = 40, this.circular = false});
+
+  final double size;
+  final bool circular;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = Image.asset(
+      'assets/images/store_icon.png',
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      semanticLabel: 'أيقونة سوبر ماركت',
+      errorBuilder: (context, error, stackTrace) => Container(
+        width: size,
+        height: size,
+        color: Theme.of(context).colorScheme.primaryContainer,
+        child: Icon(
+          Icons.storefront,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    );
+    if (circular) {
+      return ClipOval(
+        child: SizedBox(width: size, height: size, child: image),
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.22),
+      child: image,
+    );
+  }
+}
+
 class StatCard extends StatelessWidget {
   const StatCard({
     super.key,

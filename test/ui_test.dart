@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:representative/app_navigation.dart';
 import 'package:representative/notification_service.dart';
 import 'package:representative/widgets.dart';
 
@@ -10,6 +11,37 @@ void main() {
     expect(first, greaterThan(0));
     expect(first, lessThanOrEqualTo(2147483647));
     expect(NotificationService.idFor('another-id'), isNot(first));
+  });
+
+  testWidgets('child page back button pops the route', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const Scaffold(
+                    appBar: AppPageAppBar(title: Text('صفحة فرعية')),
+                    body: Text('محتوى الصفحة'),
+                  ),
+                ),
+              ),
+              child: const Text('فتح'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('فتح'));
+    await tester.pumpAndSettle();
+    expect(find.text('صفحة فرعية'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('صفحة فرعية'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('compact statistics and container-free actions stay visible',
