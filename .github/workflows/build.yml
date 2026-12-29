@@ -21,31 +21,7 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - name: Run flutter test with diagnostics
-        shell: bash
-        run: |
-          set +e
-          flutter test > /tmp/representative-test.log 2>&1
-          status=$?
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          lines = Path('/tmp/representative-test.log').read_text(errors='replace').splitlines()
-          selected = []
-          capture = False
-          for line in lines:
-              if '✗' in line:
-                  capture = True
-              elif capture and ('✓' in line or re.match(r'^\d\d:', line)):
-                  capture = False
-              if capture or any(token in line for token in ('Error:', 'error:', 'Exception', 'Expected:', 'Actual:', '.dart', 'CMake')):
-                  selected.append(line)
-          if not selected:
-              selected = lines[-80:]
-          message = '%0A'.join(line.replace('%', '%25').replace('\r', '').replace('\n', '') for line in selected)
-          print('::error::CI failure details:%0A' + message)
-          PY
-          exit $status
+      - run: flutter test
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   android:
@@ -85,22 +61,7 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - name: Build Windows with diagnostics
-        shell: bash
-        run: |
-          set +e
-          flutter build windows --release > /tmp/representative-windows.log 2>&1
-          status=$?
-          python3 - <<'PY'
-          from pathlib import Path
-          lines = Path('/tmp/representative-windows.log').read_text(errors='replace').splitlines()
-          selected = [line for line in lines if any(token in line for token in ('error', 'Error', 'FAILED', 'failed', 'CMake', '.dart', 'Exception'))]
-          if not selected:
-              selected = lines[-80:]
-          message = '%0A'.join(line.replace('%', '%25').replace('\r', '').replace('\n', '') for line in selected[-100:])
-          print('::error::CI failure details:%0A' + message)
-          PY
-          exit $status
+      - run: flutter build windows --release
       - uses: actions/upload-artifact@v6
         with:
           name: windows-build
