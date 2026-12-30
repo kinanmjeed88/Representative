@@ -60,12 +60,20 @@ flutter build windows --release
 
 تُطبّق الملفات بالترتيب:
 
-1. `supabase/migrations/20261229120000_supermarket_security_and_transactions.sql`
-2. `supabase/migrations/20261229120100_supermarket_hardening.sql`
-3. `supabase/migrations/20261229120200_supermarket_privileges.sql`
-4. `supabase/migrations/20261229120300_supermarket_service_role_privileges.sql`
-5. `supabase/migrations/20261229130000_single_main_account.sql`
-6. `supabase/migrations/20261229140000_store_preferences_and_signup_guard.sql`
+أسماء الملفات تطابق معرّف الإصدار في `supabase_migrations.schema_migrations` على الخادم، فيمكن مقارنتها مباشرة:
+
+1. `supabase/migrations/20261228203314_supermarket_schema.sql` (مطبّق سابقاً؛ النص مطابق للسجل البعيد)
+2. `supabase/migrations/20261229053224_supermarket_app_refinements.sql` (مطبّق سابقاً؛ النص مطابق للسجل البعيد)
+3. `supabase/migrations/20261229084555_supermarket_security_and_transactions.sql`
+4. `supabase/migrations/20261229085059_supermarket_hardening.sql`
+5. `supabase/migrations/20261229085141_supermarket_privileges.sql`
+6. `supabase/migrations/20261229090221_supermarket_service_role_privileges.sql`
+7. `supabase/migrations/20261229100552_single_main_account_20261229.sql`
+8. `supabase/migrations/20261229114730_store_preferences_and_signup_guard_20261229.sql`
+9. `supabase/migrations/20261229215145_customer_invoice_management_20261229.sql`
+10. `supabase/migrations/20261230110157_customer_autocomplete_identity_20261230.sql`
+11. `supabase/migrations/20261230161533_20261230110158_secure_parent_profile.sql`
+12. `supabase/migrations/20261230173407_revoke_destructive_table_privileges.sql`
 
 الملفات تعالج عزل المتاجر، دوال RPC، RLS، Realtime، منح صلاحيات API، وإنشاء الملفات الرئيسية للمستخدمين القدامى. الملف الخامس يطبّق قفل الحساب الرئيسي العالمي بمؤشر فريد partial، ويمنع writes المباشرة على `profiles` من دور `authenticated`، ويحول أي مكرر main إلى ثانوي تابع لأقدم حساب رئيسي مع نقل بياناته. طُبّق migration `single_main_account_20261229` على مشروع `qeejpdijhksxkmtzpbdj`.
 

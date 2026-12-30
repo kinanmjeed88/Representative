@@ -181,7 +181,7 @@ async function main() {
   // is intentionally unchanged so this verifies the smallest safe fix.
   const migrationPath = path.resolve(
     __dirname,
-    '../migrations/20261230110158_secure_parent_profile.sql',
+    '../migrations/20261230161533_20261230110158_secure_parent_profile.sql',
   );
   await db.exec(fs.readFileSync(migrationPath, 'utf8'));
 
