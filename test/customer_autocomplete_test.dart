@@ -111,9 +111,9 @@ void main() {
     await pumpForm(tester);
     await addProduct(tester);
     var fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
-    await tester.enterText(fields[1], '077000000');
-    await tester.enterText(fields[2], 'موقع محفوظ');
-    await tester.enterText(fields[3], 'ملاحظة محفوظة');
+    await tester.enterText(find.byType(TextField).at(1), '077000000');
+    await tester.enterText(find.byType(TextField).at(2), 'موقع محفوظ');
+    await tester.enterText(find.byType(TextField).at(3), 'ملاحظة محفوظة');
     await tester.enterText(find.byType(TextField).first, '  أحمد  ');
     await tester.pump();
     await tapSave(tester);
