@@ -55,6 +55,30 @@ String notificationBodyForDisplay(String body, bool showPrices) {
   return body.replaceAll(RegExp(r'\s*\|\s*المبلغ:[^|]*'), '');
 }
 
+/// The immediate native-notification batch and IDs that must remain eligible
+/// for a later refresh instead of being silently discarded.
+class NotificationCatchUpPlan {
+  const NotificationCatchUpPlan({
+    required this.immediate,
+    required this.deferredIds,
+  });
+
+  final List<AppNotification> immediate;
+  final Set<String> deferredIds;
+}
+
+NotificationCatchUpPlan planNotificationCatchUp(
+  Iterable<AppNotification> arrivals, {
+  int limit = 5,
+}) {
+  final list = arrivals.toList();
+  final safeLimit = limit < 0 ? 0 : limit;
+  return NotificationCatchUpPlan(
+    immediate: list.take(safeLimit).toList(),
+    deferredIds: list.skip(safeLimit).map((item) => item.id).toSet(),
+  );
+}
+
 DateTime startOfDay(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// بداية الأسبوع: يوم الاثنين، متوافقة مع date_trunc('week') في Postgres.
