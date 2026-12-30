@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "test:current-main-id": "node current_main_id_rls_test.cjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  }
+}

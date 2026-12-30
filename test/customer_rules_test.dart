@@ -19,10 +19,24 @@ void main() {
     app.orders = <OrderRow>[];
   });
 
-  test('customer names use trimmed case-insensitive whitespace keys', () {
+  test('customer names use the shared Arabic-aware normalized key', () {
     expect(customerNameKey('  حسام   علي '), customerNameKey('حسام علي'));
     expect(customerNameKey('A   B'), customerNameKey('a b'));
+    expect(customerNameKey('  أَحَمْد   محمد '), customerNameKey('احمد محمد'));
+    expect(customerNameKey('أحمد'), customerNameKey('احمد'));
+    expect(customerNameKey('أحمدـ'), customerNameKey('احمد'));
     expect(customerNameKey('حسام'), isNot(customerNameKey('حسين')));
+  });
+
+  test('normalized matching returns every historical duplicate', () {
+    final matches = customerNameMatches(<Customer>[
+      Customer(id: 'customer-1', name: 'أحمد'),
+      Customer(id: 'customer-2', name: 'احمد'),
+      Customer(id: 'customer-3', name: 'حسين'),
+    ], '  أَحَمْد ');
+
+    expect(matches.map((customer) => customer.id),
+        <String>['customer-1', 'customer-2']);
   });
 
   test('duplicate customer is rejected before any network request', () async {
@@ -46,6 +60,17 @@ void main() {
     );
 
     expect(error, 'الاسم موجود');
+
+    app.customers = <Customer>[
+      Customer(id: 'customer-2', name: 'أحمد'),
+    ];
+    final arabicError = await app.saveCustomer(
+      name: '  احمد  ',
+      phone: '',
+      location: '',
+      notes: '',
+    );
+    expect(arabicError, 'الاسم موجود');
   });
 
   test('secondary deletion and status permissions fail closed', () async {
