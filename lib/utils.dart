@@ -18,10 +18,37 @@ String fmtDateTime(DateTime? d) {
 
 String normalize(String s) => s.trim().toLowerCase();
 
-/// The database uses the same trimmed, case-insensitive, whitespace-normalized
-/// key when rejecting duplicate customer names inside one store.
-String customerNameKey(String value) =>
-    value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+final RegExp _customerWhitespace = RegExp(r'\s+');
+final RegExp _customerArabicMarks =
+    RegExp('[\u0640\u064B-\u0652\u0670]');
+final RegExp _customerAlefVariants = RegExp('[أإآٱ]');
+
+/// Returns the key shared by Flutter and `public.customer_name_key`.
+///
+/// Comparison ignores surrounding/repeated whitespace, letter case, Arabic
+/// diacritics/tatweel, and alef variants. The original customer name is never
+/// rewritten; this key is used only to find duplicates and suggestions.
+String customerNameKey(String value) {
+  final withoutMarks = value.replaceAll(_customerArabicMarks, '');
+  final normalizedAlef = withoutMarks.replaceAll(_customerAlefVariants, 'ا');
+  return normalizedAlef
+      .trim()
+      .replaceAll(_customerWhitespace, ' ')
+      .toLowerCase();
+}
+
+/// All rows with the same normalized name, including historical duplicates.
+/// Callers must let the user choose explicitly when more than one row matches.
+List<Customer> customerNameMatches(
+  Iterable<Customer> customers,
+  String value,
+) {
+  final key = customerNameKey(value);
+  if (key.isEmpty) return <Customer>[];
+  return customers
+      .where((customer) => customerNameKey(customer.name) == key)
+      .toList();
+}
 
 String notificationBodyForDisplay(String body, bool showPrices) {
   if (showPrices) return body;

@@ -442,6 +442,23 @@ class AppState extends ChangeNotifier {
     ];
   }
 
+  /// Reads every current-store row with the same normalized name.
+  ///
+  /// This is deliberately a read-only RPC, not the invoice-creation RPC. It
+  /// lets the invoice form present historical duplicates without guessing an
+  /// identity; create_order_v2/update_order remain the final authorization and
+  /// uniqueness checks.
+  Future<List<Customer>> findCustomerMatches(String name) async {
+    if (customerNameKey(name).isEmpty) return <Customer>[];
+    final result = await db.rpc<List<dynamic>>(
+      'find_customers_by_name',
+      params: <String, dynamic>{'p_name': name.trim()},
+    );
+    return <Customer>[
+      for (final row in result) Customer.fromMap(asMap(row)),
+    ];
+  }
+
   Future<void> _loadOrders() async {
     final result = await db
         .from('orders')
@@ -764,10 +781,7 @@ class AppState extends ChangeNotifier {
     if (customerName.trim().isEmpty) return 'اسم الزبون مطلوب.';
     if (customerName.trim().length > 200) return 'اسم الزبون طويل جداً.';
     if (customerId == null &&
-        customers.any(
-          (customer) =>
-              customerNameKey(customer.name) == customerNameKey(customerName),
-        )) {
+        customerNameMatches(customers, customerName).isNotEmpty) {
       return 'الاسم موجود';
     }
     for (final item in items) {

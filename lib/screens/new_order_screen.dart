@@ -8,6 +8,13 @@ import '../models.dart';
 import '../utils.dart';
 import 'products_screen.dart';
 
+class _DuplicateResolution {
+  const _DuplicateResolution({this.customer, this.editName = false});
+
+  final Customer? customer;
+  final bool editName;
+}
+
 class NewOrderScreen extends StatefulWidget {
   const NewOrderScreen({
     super.key,
@@ -35,10 +42,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   final TextEditingController _location = TextEditingController();
   final TextEditingController _notes = TextEditingController();
   final TextEditingController _search = TextEditingController();
+  final FocusNode _customerFocus = FocusNode();
 
   final List<CartItem> _cart = <CartItem>[];
   Customer? _selectedCustomer;
+  bool _updatingCustomerFields = false;
   bool _saving = false;
+  bool _checkingCustomer = false;
   bool _productsVisible = false;
 
   @override
@@ -90,25 +100,71 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       );
       _cart.add(CartItem(product: product, quantity: item.quantity));
     }
+    _customer.addListener(_onCustomerNameChanged);
+    _customerFocus.addListener(_onCustomerFocusChanged);
   }
 
   @override
   void dispose() {
+    _customer.removeListener(_onCustomerNameChanged);
+    _customerFocus.removeListener(_onCustomerFocusChanged);
     _customer.dispose();
     _phone.dispose();
     _location.dispose();
     _notes.dispose();
     _search.dispose();
+    _customerFocus.dispose();
     super.dispose();
   }
 
+  void _onCustomerNameChanged() {
+    if (_updatingCustomerFields || _selectedCustomer == null) return;
+    if (_customer.text == _selectedCustomer!.name) return;
+    // A name edit is a new identity request, never an edit of the selected
+    // customer's master row. Keep phone/location so no form input is lost.
+    setState(() => _selectedCustomer = null);
+  }
+
+  void _onCustomerFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _selectCustomer(Customer customer) {
-    setState(() {
-      _selectedCustomer = customer;
-      _customer.text = customer.name;
-      _phone.text = customer.phone;
-      _location.text = customer.location;
-    });
+    _updatingCustomerFields = true;
+    try {
+      setState(() {
+        _selectedCustomer = customer;
+        _customer.text = customer.name;
+        _phone.text = customer.phone;
+        _location.text = customer.location;
+      });
+    } finally {
+      _updatingCustomerFields = false;
+    }
+    _customer.selection = TextSelection.collapsed(
+      offset: _customer.text.length,
+    );
+  }
+
+  void _clearCustomerSelection() {
+    setState(() => _selectedCustomer = null);
+    _customerFocus.requestFocus();
+  }
+
+  String _customerSubtitle(Customer customer) {
+    final phone = customer.phone.isEmpty
+        ? 'الهاتف: غير مسجل'
+        : 'الهاتف: ${customer.phone}';
+    final location = customer.location.isEmpty
+        ? 'الموقع: غير مسجل'
+        : 'الموقع: ${customer.location}';
+    final shortId = customer.id.length > 8
+        ? customer.id.substring(0, 8)
+        : customer.id;
+    final created = customer.createdAt == null
+        ? ''
+        : ' • ${fmtDateTime(customer.createdAt)}';
+    return '$phone • $location\nمعرّف: $shortId$created';
   }
 
   Future<void> _chooseCustomer() async {
@@ -127,13 +183,12 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   itemBuilder: (context, index) {
                     final customer = app.customers[index];
                     return ListTile(
+                      key: ValueKey<String>('customer-picker-${customer.id}'),
                       leading: const CircleAvatar(
                         child: Icon(Icons.person),
                       ),
                       title: Text(customer.name),
-                      subtitle: Text(
-                        '${customer.phone}${customer.location.isEmpty ? '' : ' • ${customer.location}'}',
-                      ),
+                      subtitle: Text(_customerSubtitle(customer)),
                       onTap: () => Navigator.of(dialogContext).pop(customer),
                     );
                   },
@@ -159,16 +214,153 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     final app = AppState.instance;
     await app.refreshAll();
     if (!mounted) return;
-    final key = customerNameKey(name);
-    for (final customer in app.customers) {
-      if (customerNameKey(customer.name) == key) {
-        _selectCustomer(customer);
-        return;
-      }
+    final matches = customerNameMatches(app.customers, name);
+    if (matches.length == 1) {
+      _selectCustomer(matches.single);
+      return;
+    }
+    if (matches.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('توجد نسخ مكررة. اختر الزبون المطلوب من الاقتراحات.'),
+        ),
+      );
+      return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('تعذّر تحميل الزبون الجديد')),
     );
+  }
+
+  List<Customer> _customerSuggestions(String value) {
+    final query = customerNameKey(value);
+    if (query.isEmpty) return <Customer>[];
+    final app = AppState.instance;
+    final exact = customerNameMatches(app.customers, value);
+    final partial = app.customers
+        .where((customer) {
+          if (exact.contains(customer)) return false;
+          return customerNameKey(customer.name).contains(query);
+        })
+        .take(20)
+        .toList();
+    return <Customer>[...exact, ...partial];
+  }
+
+  Future<List<Customer>?> _matchesForSave(String name) async {
+    final app = AppState.instance;
+    final cached = customerNameMatches(app.customers, name);
+    // A local/widget state has no authenticated session. In the real app an
+    // authenticated lookup refreshes the cache and catches another device's
+    // newly inserted row before any invoice-creation call is made.
+    if (app.authUser == null) return cached;
+    try {
+      final fresh = await app.findCustomerMatches(name);
+      // If the cache knows a match but the fresh read does not, stay on the
+      // safe side and ask for an explicit identity decision. The server remains
+      // authoritative if the cached row was actually deleted.
+      return fresh.isEmpty ? cached : fresh;
+    } catch (e) {
+      // Cached matches are still safe to present when the lookup is
+      // unavailable: they never result in an automatic invoice creation.
+      if (cached.isNotEmpty) return cached;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorText(e))),
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _showDuplicateResolution(List<Customer> matches) async {
+    if (matches.isEmpty || !mounted) return;
+    // Never preselect one of several historical duplicates. A single exact
+    // match can be confirmed directly by the explicit primary action.
+    Customer? chosen = matches.length == 1 ? matches.single : null;
+    final resolution = await showModalBottomSheet<_DuplicateResolution>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          key: const ValueKey<String>('duplicate-resolution-sheet'),
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: 20 + MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    'الاسم موجود',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'اختر زبوناً موجوداً، أو عدّل الاسم لإنشاء زبون جديد.',
+                  ),
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 320),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: matches.length,
+                      itemBuilder: (context, index) {
+                        final customer = matches[index];
+                        final selected = chosen?.id == customer.id;
+                        return ListTile(
+                          key: ValueKey<String>(
+                            'duplicate-customer-${customer.id}',
+                          ),
+                          selected: selected,
+                          title: Text(customer.name),
+                          subtitle: Text(_customerSubtitle(customer)),
+                          trailing: selected
+                              ? const Icon(Icons.check_circle)
+                              : null,
+                          onTap: () => setSheetState(() {
+                            chosen = customer;
+                          }),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: chosen == null
+                        ? null
+                        : () => Navigator.of(sheetContext).pop(
+                              _DuplicateResolution(customer: chosen),
+                            ),
+                    child: const Text('إضافة الفاتورة للزبون الموجود'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(
+                      const _DuplicateResolution(editName: true),
+                    ),
+                    child: const Text('تعديل الاسم لإنشاء زبون جديد'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || resolution == null) return;
+    if (resolution.editName) {
+      _clearCustomerSelection();
+      return;
+    }
+    final customer = resolution.customer;
+    if (customer == null) return;
+    _selectCustomer(customer);
+    await _save();
   }
 
   int _availableStock(Product product) =>
@@ -350,27 +542,43 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   num get _total => _cart.fold<num>(0, (sum, item) => sum + item.lineTotal);
 
   Future<void> _save() async {
+    if (_saving || _checkingCustomer) return;
     if (_customer.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('أدخل اسم الزبون')),
       );
       return;
     }
+    final app = AppState.instance;
+    final editing = widget.order;
+
+    // A new invoice with no selected UUID must resolve the name first. In
+    // particular, never call create_order_v2 for a known duplicate.
+    if (editing == null && _selectedCustomer == null) {
+      final requestedName = _customer.text;
+      setState(() => _checkingCustomer = true);
+      List<Customer>? matches;
+      try {
+        matches = await _matchesForSave(requestedName);
+      } finally {
+        if (mounted) setState(() => _checkingCustomer = false);
+      }
+      if (!mounted || matches == null) return;
+      // Do not apply a stale lookup result after the user has changed the
+      // name or explicitly selected a customer while the read was running.
+      if (_selectedCustomer != null || _customer.text != requestedName) return;
+      if (matches.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('الاسم موجود')),
+        );
+        await _showDuplicateResolution(matches);
+        return;
+      }
+    }
+
     if (_cart.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('أضف مادة واحدة على الأقل')),
-      );
-      return;
-    }
-    if (widget.order == null &&
-        _selectedCustomer == null &&
-        AppState.instance.customers.any(
-          (customer) =>
-              customerNameKey(customer.name) ==
-              customerNameKey(_customer.text),
-        )) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الاسم موجود')),
       );
       return;
     }
@@ -384,9 +592,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         return;
       }
     }
+
     setState(() => _saving = true);
-    final app = AppState.instance;
-    final editing = widget.order;
     final error = editing == null
         ? await app.createOrder(
             customerName: _customer.text,
@@ -408,6 +615,22 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (error != null) {
+      // The server can win a concurrent insert race after the read-only
+      // lookup. Resolve that error without discarding any form/cart state.
+      if (error == 'الاسم موجود' && _selectedCustomer == null) {
+        final requestedName = _customer.text;
+        final matches = await _matchesForSave(requestedName);
+        if (!mounted) return;
+        if (matches != null &&
+            matches.isNotEmpty &&
+            _customer.text == requestedName) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('الاسم موجود')),
+          );
+          await _showDuplicateResolution(matches);
+          return;
+        }
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error)),
       );
@@ -478,22 +701,60 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             if (_selectedCustomer != null) ...<Widget>[
               const SizedBox(height: 8),
               TextButton.icon(
-                onPressed: () => setState(() => _selectedCustomer = null),
+                onPressed: _clearCustomerSelection,
                 icon: const Icon(Icons.edit_note),
                 label: const Text('إدخال بيانات زبون يدوياً'),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'الزبون مرتبط بمعرّفه؛ تعديل الاسم يلغي الربط ولا يعدّل بيانات الزبون.',
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
               ),
             ],
             const SizedBox(height: 8),
             TextField(
               controller: _customer,
-              readOnly: _selectedCustomer != null,
+              focusNode: _customerFocus,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
                 labelText: 'اسم الزبون *',
-                prefixIcon: Icon(Icons.person),
-                border: OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.person),
+                border: const OutlineInputBorder(),
+                helperText: _selectedCustomer == null
+                    ? 'اكتب اسم الزبون لعرض الاقتراحات'
+                    : 'تعديل الاسم يعني إدخال زبون جديد',
               ),
             ),
+            if (_customerFocus.hasFocus &&
+                _selectedCustomer == null &&
+                customerNameKey(_customer.text).isNotEmpty) ...<Widget>[
+              const SizedBox(height: 4),
+              Card(
+                key: const ValueKey<String>('customer-autocomplete'),
+                elevation: 0,
+                color: scheme.surfaceContainerHighest,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final customer in _customerSuggestions(_customer.text))
+                      ListTile(
+                        key: ValueKey<String>(
+                          'customer-suggestion-${customer.id}',
+                        ),
+                        title: Text(customer.name),
+                        subtitle: Text(_customerSubtitle(customer)),
+                        onTap: () {
+                          _selectCustomer(customer);
+                          _customerFocus.unfocus();
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             TextField(
               controller: _phone,
@@ -666,11 +927,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               const SizedBox(height: 16),
             ],
             FilledButton.icon(
-              onPressed: _saving ? null : _save,
+              onPressed: _saving || _checkingCustomer ? null : _save,
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              icon: _saving
+              icon: _saving || _checkingCustomer
                   ? const SizedBox(
                       height: 18,
                       width: 18,
