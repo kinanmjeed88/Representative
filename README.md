@@ -119,4 +119,4 @@ flutter build windows --release
 - Android: `flutter build apk --release` وارتفاع artifact باسم `android-apk`.
 - Windows على `windows-2022`: `flutter build windows --release` وارتفاع artifact باسم `windows-build`.
 
-بعد اكتمال المهمة تظهر artifacts في صفحة Actions. نسخة APK التي يبنيها CI موقّعة بمفتاح debug؛ للنشر التجاري يجب إعداد شهادة release خاصة.
+بعد اكتمال المهمة تظهر artifacts في صفحة Actions. APK الذي ينتجه CI موقّع بشهادة release عبر أسرار GitHub Actions الأربعة: `KEYSTORE_BASE64` (ملف `.p12` بصيغة base64 سطر واحد) و`KEYSTORE_STORE_PASSWORD` و`KEYSTORE_KEY_ALIAS` و`KEYSTORE_KEY_PASSWORD`. يُفك ترميز الملف في `$RUNNER_TEMP` أثناء البناء فقط ثم يُحذف، ولا يُكتب أي سر في المستودع.
