@@ -21,7 +21,19 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter test
+      - name: Run flutter test with failure annotations
+        shell: bash
+        run: |
+          set +e
+          flutter test > /tmp/representative-flutter-test.log 2>&1
+          status=$?
+          cat /tmp/representative-flutter-test.log
+          if [ "$status" -ne 0 ]; then
+            grep -E 'Expected:|Actual:|Which:|test/.*\.dart:[0-9]+:|Some tests failed|Error:' /tmp/representative-flutter-test.log | while IFS= read -r line; do
+              printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g; s/\r/%0D/g')"
+            done
+          fi
+          exit "$status"
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   android:
