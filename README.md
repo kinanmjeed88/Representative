@@ -53,7 +53,7 @@ flutter build windows --release
 - عند وجود حساب رئيسي تعرض شاشة التسجيل قفلاً واضحاً وتعطّل إنشاء حساب رئيسي جديد، مع فحص `main_account_exists` قبل Auth كطبقة واجهة وخادم كطبقة نهائية.
 - الحسابات الثانوية تُنشأ من `account-manager` فقط. عند وجود مكرر main حالياً، يحوّله migration إلى ثانوي ويمنحه صلاحيات ثانوية افتراضية بدل نسخ صلاحيات الرئيسي.
 - يطلب التطبيق صلاحية `POST_NOTIFICATIONS` على Android فقط بعد تسجيل الحساب الرئيسي. يستخدم `flutter_local_notifications` 19.0.0 المتوافق مع Flutter 3.24.5، وصوتاً محلياً مضمّناً في `res/raw`، وToast وصوتاً افتراضياً على Windows.
-- التنبيهات المحلية ترتبط بـ Realtime والتحديث الدوري أثناء عمل التطبيق، وعند فتح التطبيق بعد غيابه تلتقط الفواتير غير المقروءة وتصدر تنبيهاً نظامياً مرة واحدة. ليست push notification بينما التطبيق مغلق فعلياً. لم يتم اختبار الصوت أو الطباعة على جهاز فيزيائي فعلي في هذه البيئة.
+- التنبيهات المحلية ترتبط بـ Realtime والتحديث الدوري أثناء عمل التطبيق، وعند فتح التطبيق بعد غيابه تلتقط الفواتير غير المقروءة وتصدر تنبيهاً نظامياً مرة واحدة. ليست push notification بينما التطبيق مغلق فعلياً. لم يتم اختبار الصوت أو الطباعة على جهاز فيزيائي فعلي.
 - تحتوي شاشة الإعدادات على زر المظهر ومفتاح إظهار الأسعار للحساب الرئيسي. يُحفظ الإعداد في `profiles.prices_enabled` ويُغيّر فقط عبر RPC المقيد `set_prices_enabled`؛ تظل عمليات الكتابة المباشرة على `profiles` لمنح `authenticated` مرفوضة.
 
 ### Migrations
@@ -81,7 +81,7 @@ flutter build windows --release
 
 ### حساب ثانوي
 
-يُنشأ حساب ثانوي من شاشة **الحسابات الثانوية** باستخدام بريد وكلمة مرور (8 أحرف على الأقل). تستدعي الواجهة Edge Function باسم `account-manager`، والتي:
+يُنشأ حساب ثانوي من شاشة **الحسابات الثانوية** باستخدام بريد وكلمة مرور (6 أحرف على الأقل، وهي القاعدة نفسها في التطبيق والدالتين). تستدعي الواجهة Edge Function باسم `account-manager`، والتي:
 
 - تتحقق من JWT المستخدم وتتطلب حساباً رئيسياً نشطاً.
 - تستخدم `SUPABASE_SERVICE_ROLE_KEY` (أو البديل `ACCOUNT_MANAGER_SERVICE_KEY`) فقط داخل بيئة Function على الخادم.
@@ -98,22 +98,24 @@ flutter build windows --release
 
 ## التحقق
 
-- اختبارات Dart في `test/models_test.dart` تُشغّل ضمن job Analyze باستخدام `flutter test`.
-- فحص TypeScript للـ Edge Function عبر `deno check`.
-- اختبارات mocked لمسارات إنشاء/حذف الحسابات ورفض الحساب الثانوي.
-- اختبارات SQL على المشروع: إنشاء فاتورة transactional بحساب اختبار داخل معاملة ثم rollback، وتحقّق RLS من رؤية 20 مادة للمتجر ومنع تعديل مواد غير مملوكة.
-- اختبار تكامل حقيقي عبر GitHub Actions run `52487117256`: إنشاء رئيسي وثانوي، تسجيل دخول ثانوي، عزل متجرين، فاتورة وإشعارات وإحصائيات، إيقاف الحساب وحذفه؛ نجح كله.
-- اختبارات `test/invoice_pdf_test.dart` و`test/ui_test.dart` تغطي PDF فعلي بخط Amiri مع وم بدون الأسعار، وترتيب أعمدة المواد لليمين، وزر الرجوع في الصفحات الفرعية، وأحجام الإحصائيات المضغوطة؛ نجحت ضمن `flutter test`.
-- run `52525049670` (push) وrun `52525055930` (pull request) نجحا على `b484430`: Analyze و`flutter test` وAndroid APK وWindows.
-- artifacts الناتجة من run الـpush: `android-apk` المعرّف `18147315048` و`windows-build` المعرّف `18146657375`، وكلاهما غير منتهي عند التحقق.
+ما يُنفَّذ فعلياً في `.github/workflows/build.yml` (job Analyze):
 
-اختبار جلستين مستقلتين تم عبر GitHub Actions. لم يتم سماع صوت التنبيه أو طباعة PDF على جهاز فيزيائي في هذه البيئة؛ يمكن إجراء اختبار يدوي على هاتف وحاسوب فعليين. عند إعادة فتح التطبيق تلتقط الإشعارات غير المقروءة، وليست push لجهاز مغلق.
+- `flutter test` لكل ملفات `test/` (منها `test/models_test.dart`، و`test/invoice_pdf_test.dart` الذي يولّد PDF فعلياً بخط Amiri المضمّن، و`test/ui_test.dart` لزر الرجوع وأحجام الإحصائيات).
+- `flutter analyze` بدون `--no-fatal-*` ولا أي أعلام تخفي النتائج.
+- `deno test --allow-read supabase/functions/_shared/password_test.ts` لقاعدة كلمة المرور (6 أحرف).
+- `deno check` لدالتي Edge `account-manager` و`main-account-settings`.
+
+ما لا تغطيه أي اختبار آلي في المستودع:
+
+- اختبار RLS والـtransactions على مشروع Supabase الفعلي: لا يوجد اختبار آلي في المستودع يشغّله CI. الاختبار الموجود `supabase/tests/current_main_id_rls_test.cjs` يعمل على PGlite محلياً (`npm run test:current-main-id`) ولا يتصل بالمشروع.
+- اختبار التسجيل الثانوي عن بُعد: `supabase/tests/edge_password_smoke.mjs` يعمل على stub محلي ولا يتصل بالإنتاج.
+- الصوت والطباعة والإشعارات على جهاز فعلي: غير مختبرة آلياً، وإجراءاتها في `docs/FIELD_TESTS.md`.
 
 ## GitHub Actions
 
 `.github/workflows/build.yml` يشغّل على push وpull request وmanual dispatch:
 
-- Analyze: `flutter pub get`، `flutter test`، `flutter analyze`.
+- Analyze: `flutter pub get`، `flutter test`، `flutter analyze` بدون أعلام تخفي الأخطاء، ثم `deno test --allow-read supabase/functions/_shared/password_test.ts` و`deno check` لدوال Edge.
 - Android: `flutter build apk --release` وارتفاع artifact باسم `android-apk`.
 - Windows على `windows-2022`: `flutter build windows --release` وارتفاع artifact باسم `windows-build`.
 

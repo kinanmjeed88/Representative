@@ -105,7 +105,7 @@ class ThemeModeToggle extends StatelessWidget {
               ? scheme.onSecondaryContainer
               : scheme.onSurfaceVariant,
         );
-        final onPressed = () => controller.toggle(currentBrightness: brightness);
+        void onPressed() => controller.toggle(currentBrightness: brightness);
         final label = Text(dark ? 'الوضع الليلي' : 'الوضع النهاري');
 
         if (showLabel) {

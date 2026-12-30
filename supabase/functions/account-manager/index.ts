@@ -2,6 +2,15 @@
 // The service-role key is read only from the function environment, never from
 // the Flutter bundle or this repository.
 
+// Minimum password length. Must match supabase/functions/_shared/password.ts
+// and lib/password_policy.dart; _shared/password_test.ts fails on drift.
+const MIN_PASSWORD_LENGTH = 6;
+const PASSWORD_TOO_SHORT_MESSAGE =
+  `Password must contain at least ${MIN_PASSWORD_LENGTH} characters`;
+function isPasswordLongEnough(password: string): boolean {
+  return password.length >= MIN_PASSWORD_LENGTH;
+}
+
 const supabaseUrl =
   Deno.env.get("SUPABASE_URL") ??
   "https://qeejpdijhksxkmtzpbdj.supabase.co";
@@ -175,8 +184,8 @@ async function main(request: Request) {
     const email = String(body.email ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
     if (!validEmail(email)) return json({ error: "Invalid email" }, 400);
-    if (password.length < 8) {
-      return json({ error: "Password must contain at least 8 characters" }, 400);
+    if (!isPasswordLongEnough(password)) {
+      return json({ error: PASSWORD_TOO_SHORT_MESSAGE }, 400);
     }
 
     const created = await authAdmin("/admin/users", "POST", {
@@ -246,8 +255,8 @@ async function main(request: Request) {
     const email = String(body.email ?? target.email ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
     if (!validEmail(email)) return json({ error: "Invalid email" }, 400);
-    if (password && password.length < 8) {
-      return json({ error: "Password must contain at least 8 characters" }, 400);
+    if (password && !isPasswordLongEnough(password)) {
+      return json({ error: PASSWORD_TOO_SHORT_MESSAGE }, 400);
     }
 
     const authUpdate: JsonObject = {};

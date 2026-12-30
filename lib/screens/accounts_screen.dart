@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../config.dart';
 import '../models.dart';
 import '../widgets.dart';
+import '../password_policy.dart';
 
 class AccountsScreen extends StatelessWidget {
   const AccountsScreen({super.key});
@@ -280,7 +281,7 @@ class _AccountFormDialogState extends State<_AccountFormDialog> {
                   decoration: InputDecoration(
                     labelText: editing
                         ? 'كلمة مرور جديدة (اختياري)'
-                        : 'كلمة المرور (8 أحرف على الأقل)',
+                        : 'كلمة المرور ($kMinPasswordLength أحرف على الأقل)',
                     border: const OutlineInputBorder(),
                     suffixIcon: IconButton(
                       icon: Icon(_obscure
@@ -290,13 +291,13 @@ class _AccountFormDialogState extends State<_AccountFormDialog> {
                     ),
                   ),
                   validator: (value) {
-                    if (!editing && (value == null || value.length < 8)) {
-                      return 'كلمة المرور 8 أحرف على الأقل';
+                    if (!editing && (value == null || !isPasswordLongEnough(value))) {
+                      return passwordTooShortMessage;
                     }
                     if (value != null &&
                         value.isNotEmpty &&
-                        value.length < 8) {
-                      return 'كلمة المرور 8 أحرف على الأقل';
+                        !isPasswordLongEnough(value)) {
+                      return passwordTooShortMessage;
                     }
                     return null;
                   },

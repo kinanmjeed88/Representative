@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import '../app_navigation.dart';
 import '../app_state.dart';
 import '../config.dart';
+import '../invoice_actions.dart';
 import '../invoice_pdf.dart';
 import '../models.dart';
 import '../utils.dart';
@@ -64,6 +65,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Future<void> _edit(OrderRow order) async {
     final app = AppState.instance;
     if (_loading) await _load();
+    if (!mounted) return;
     if (_loadError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_loadError!)),
@@ -131,25 +133,27 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     if (_pdfBusy) return;
     setState(() => _pdfBusy = true);
     try {
-      final bytes = await _pdfBytes(order);
-      final filename = 'invoice_${order.orderNumber}.pdf';
-      if (print) {
-        // The generated document is already A4; the native print dialog can
-        // preview it before sending it to the selected printer.
-        await Printing.layoutPdf(
-          name: 'invoice_${order.orderNumber}',
-          format: PdfPageFormat.a4,
+      final error = await runInvoicePdfAction(
+        print: print,
+        orderNumber: order.orderNumber,
+        buildBytes: () => _pdfBytes(order),
+        layout: ({
+          required String name,
+          required PdfPageFormat format,
+          required InvoiceLayoutCallback onLayout,
+        }) =>
+            Printing.layoutPdf(
+          name: name,
+          format: format,
           dynamicLayout: false,
-          onLayout: (_) async => bytes,
-        );
-      } else {
-        // Opens the platform share/save sheet with the actual PDF bytes.
-        await Printing.sharePdf(bytes: bytes, filename: filename);
-      }
-    } catch (e) {
-      if (mounted) {
+          onLayout: onLayout,
+        ),
+        share: ({required Uint8List bytes, required String filename}) =>
+            Printing.sharePdf(bytes: bytes, filename: filename),
+      );
+      if (error != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذّر تجهيز PDF: ${errorText(e)}')),
+          SnackBar(content: Text(error)),
         );
       }
     } finally {

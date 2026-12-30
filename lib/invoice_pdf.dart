@@ -65,7 +65,7 @@ Future<Uint8List> buildInvoicePdf({
 
   pw.Widget cell(String value, {bool isBold = false}) {
     return pw.Padding(
-      padding: pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       child: text(value, size: 9, isBold: isBold),
     );
   }
@@ -74,7 +74,7 @@ Future<Uint8List> buildInvoicePdf({
   /// laid out right-to-left by the PDF package's inherited direction.
   pw.Widget infoCell(String label, String value) {
     return pw.Padding(
-      padding: pw.EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       child: text(
         '$label: ${value.isEmpty ? '—' : value}',
         size: 9,
@@ -115,11 +115,11 @@ Future<Uint8List> buildInvoicePdf({
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       textDirection: pw.TextDirection.rtl,
-      margin: pw.EdgeInsets.all(30),
+      margin: const pw.EdgeInsets.all(30),
       build: (context) => <pw.Widget>[
         pw.Container(
-          padding: pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: pw.BoxDecoration(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: const pw.BoxDecoration(
             color: PdfColors.grey200,
             borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
           ),
@@ -150,10 +150,10 @@ Future<Uint8List> buildInvoicePdf({
         ),
         pw.SizedBox(height: 10),
         pw.Container(
-          padding: pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: pw.BoxDecoration(
             border: pw.Border.all(width: 0.5, color: PdfColors.grey400),
-            borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
+            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
           ),
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -174,14 +174,14 @@ Future<Uint8List> buildInvoicePdf({
         pw.Table(
           columnWidths: showPrices
               ? <int, pw.TableColumnWidth>{
-                  0: pw.FlexColumnWidth(1.2),
-                  1: pw.FlexColumnWidth(1.2),
-                  2: pw.FlexColumnWidth(0.7),
-                  3: pw.FlexColumnWidth(2.2),
+                  0: const pw.FlexColumnWidth(1.2),
+                  1: const pw.FlexColumnWidth(1.2),
+                  2: const pw.FlexColumnWidth(0.7),
+                  3: const pw.FlexColumnWidth(2.2),
                 }
               : <int, pw.TableColumnWidth>{
-                  0: pw.FlexColumnWidth(1),
-                  1: pw.FlexColumnWidth(3),
+                  0: const pw.FlexColumnWidth(1),
+                  1: const pw.FlexColumnWidth(3),
                 },
           border: pw.TableBorder.all(width: 0.4, color: PdfColors.grey400),
           children: <pw.TableRow>[
@@ -209,8 +209,8 @@ Future<Uint8List> buildInvoicePdf({
             alignment: pw.Alignment.centerRight,
             child: pw.Container(
               width: 220,
-              padding: pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: pw.BoxDecoration(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: const pw.BoxDecoration(
                 color: PdfColors.grey200,
                 borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
               ),

@@ -161,7 +161,7 @@ class AppDrawer extends StatelessWidget {
                           kAppName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
                           ),

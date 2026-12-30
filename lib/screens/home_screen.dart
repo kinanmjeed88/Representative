@@ -42,7 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, _) {
         final p = app.profile;
         if (p == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        final can = (String k) => p.can(k);
+        bool can(String k) => p.can(k);
         final recent = app.canAccessOrders
             ? app.orders.take(5).toList()
             : <OrderRow>[];
@@ -56,11 +56,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(
+                      const Text(
                         kAppName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 18),
+                        style: TextStyle(fontSize: 18),
                       ),
                       Text(
                         p.displayName.isEmpty

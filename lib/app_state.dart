@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config.dart';
 import 'models.dart';
 import 'notification_service.dart';
+import 'password_policy.dart';
 import 'utils.dart';
 
 class CartItem {
@@ -282,7 +283,7 @@ class AppState extends ChangeNotifier {
     required String name,
   }) async {
     if (name.trim().isEmpty) return 'اسم صاحب المتجر مطلوب.';
-    if (password.length < 8) return 'كلمة المرور 8 أحرف على الأقل.';
+    if (!isPasswordLongEnough(password)) return passwordTooShortMessage;
     _clearState();
     final revision = _authGuard.revision;
     try {
@@ -698,11 +699,21 @@ class AppState extends ChangeNotifier {
     _notificationProfileId = ownerId;
     for (final notification in plan.immediate) {
       if (!_authGuard.isCurrent(revision)) return;
-      await NotificationService.show(
-        notificationId: notification.id,
-        title: notification.title,
-        body: notificationBodyForDisplay(notification.body, pricesEnabled),
-      );
+      await _showNativeNotification(notification);
+    }
+  }
+
+  /// Shows one OS notification. When delivery fails (offline start, permission
+  /// denied, plugin error) the ID is forgotten in memory so the next refresh
+  /// retries it instead of silently dropping the alert.
+  Future<void> _showNativeNotification(AppNotification notification) async {
+    final outcome = await NotificationService.show(
+      notificationId: notification.id,
+      title: notification.title,
+      body: notificationBodyForDisplay(notification.body, pricesEnabled),
+    );
+    if (outcome == NotificationOutcome.failed) {
+      _knownNotificationIds.remove(notification.id);
     }
   }
 
@@ -846,16 +857,7 @@ class AppState extends ChangeNotifier {
               return;
             }
             _knownNotificationIds.add(notification.id);
-            unawaited(
-              NotificationService.show(
-                notificationId: notification.id,
-                title: notification.title,
-                body: notificationBodyForDisplay(
-                  notification.body,
-                  pricesEnabled,
-                ),
-              ),
-            );
+            unawaited(_showNativeNotification(notification));
           },
         )
         ..onPostgresChanges(
@@ -949,8 +951,10 @@ class AppState extends ChangeNotifier {
     if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
       return 'البريد الإلكتروني غير صالح.';
     }
-    if (password != null && password.isNotEmpty && password.length < 8) {
-      return 'كلمة المرور 8 أحرف على الأقل.';
+    if (password != null &&
+        password.isNotEmpty &&
+        !isPasswordLongEnough(password)) {
+      return passwordTooShortMessage;
     }
 
     return runStoreMutation(
@@ -984,11 +988,14 @@ class AppState extends ChangeNotifier {
     if (!email.contains('@') || !email.contains('.')) {
       return 'البريد الإلكتروني غير صالح.';
     }
-    if (id == null && (password == null || password.length < 8)) {
-      return 'كلمة المرور 8 أحرف على الأقل.';
+    if (id == null &&
+        (password == null || !isPasswordLongEnough(password))) {
+      return passwordTooShortMessage;
     }
-    if (password != null && password.isNotEmpty && password.length < 8) {
-      return 'كلمة المرور 8 أحرف على الأقل.';
+    if (password != null &&
+        password.isNotEmpty &&
+        !isPasswordLongEnough(password)) {
+      return passwordTooShortMessage;
     }
     final body = <String, dynamic>{
       'action': id == null ? 'create' : 'update',
