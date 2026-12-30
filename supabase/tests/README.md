@@ -2,7 +2,7 @@
 
 `current_main_id_rls_test.cjs` uses PGlite and synthetic profiles/customers only.
 It proves the old parent-profile behavior, applies
-`20261230110158_secure_parent_profile.sql`, and verifies that inactive or deleted
+`20261230161533_20261230110158_secure_parent_profile.sql`, and verifies that inactive or deleted
 parents no longer expose their profile or store rows while active-parent and
 cross-store behavior remains correct.
 
