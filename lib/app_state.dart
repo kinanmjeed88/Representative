@@ -507,7 +507,7 @@ class AppState extends ChangeNotifier {
       await NotificationService.show(
         notificationId: notification.id,
         title: notification.title,
-        body: notification.body,
+        body: notificationBodyForDisplay(notification.body, pricesEnabled),
       );
     }
   }
@@ -598,7 +598,10 @@ class AppState extends ChangeNotifier {
               NotificationService.show(
                 notificationId: notification.id,
                 title: notification.title,
-                body: notification.body,
+                body: notificationBodyForDisplay(
+                  notification.body,
+                  pricesEnabled,
+                ),
               ),
             );
           },
