@@ -1,0 +1,34 @@
+name: Temporary Flutter test diagnostics
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    name: Flutter test diagnostics
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.5
+          channel: stable
+          cache: true
+      - run: flutter config --no-analytics
+      - run: flutter pub get
+      - name: Capture Flutter test output in annotations
+        shell: bash
+        run: |
+          set +e
+          flutter test > /tmp/representative-flutter-test.log 2>&1
+          status=$?
+          python3 - <<'PY'
+          from pathlib import Path
+          text = Path('/tmp/representative-flutter-test.log').read_text(errors='replace')
+          def command(value):
+              return value.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          chunks = [text[i:i + 12000] for i in range(0, len(text), 12000)] or ['empty log']
+          for index, chunk in enumerate(chunks):
+              print(f'::error title=Flutter test output {index + 1}/{len(chunks)}::{command(chunk)}')
+          PY
+          exit "$status"
