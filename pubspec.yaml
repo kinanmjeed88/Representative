@@ -1,0 +1,44 @@
+name: representative
+description: سوبر ماركت — تطبيق إدارة متجر أونلاين (أندرويد وويندوز).
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # Keep the version aligned with main.dart's anonKey/FlutterAuthClientOptions API.
+  supabase_flutter: 2.8.0
+  intl: 0.19.0
+  # Versions compatible with Flutter 3.24.5 (Dart 3.5).
+  printing: 5.14.3
+  pdf: 3.11.3
+  # pdf 3.11.3 already uses this compatible Bidi/Arabic implementation.
+  # Declaring it directly lets the invoice use one shaping pass without a
+  # compile-time dart-define or a second Bidi conversion.
+  bidi: 2.0.13
+  flutter_local_notifications: 19.0.0
+  shared_preferences: 2.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+# Flutter 3.24 uses the legacy Android Gradle plugin API. Newer app_links
+# releases require the newer plugin API, so keep the compatible transitive version.
+dependency_overrides:
+  app_links: 6.2.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # Explicit entries keep the Windows asset manifest deterministic.
+    - assets/fonts/Amiri-Regular.ttf
+    - assets/fonts/Amiri-Bold.ttf
+    - assets/images/store_icon.png

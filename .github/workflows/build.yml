@@ -1,0 +1,88 @@
+name: Build Android & Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.5
+          channel: stable
+          cache: true
+      - run: flutter config --no-analytics
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.5
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Use Java 17 for Gradle
+        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - run: flutter config --no-analytics
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.5
+          channel: stable
+          cache: true
+      - run: flutter config --no-analytics
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Verify PDF fonts in the Windows release bundle
+        shell: pwsh
+        run: |
+          $assetRoot = "build/windows/x64/runner/Release/data/flutter_assets/assets"
+          $manifestPath = "build/windows/x64/runner/Release/data/flutter_assets/AssetManifest.json"
+          $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+          foreach ($font in @("Amiri-Regular.ttf", "Amiri-Bold.ttf")) {
+            $assetKey = "assets/fonts/$font"
+            if ($manifest.PSObject.Properties.Name -notcontains $assetKey) {
+              throw "Missing $assetKey in the Windows asset manifest: $manifestPath"
+            }
+            $path = Join-Path $assetRoot "fonts/$font"
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Missing Windows PDF font asset: $path"
+            }
+            if ((Get-Item -LiteralPath $path).Length -lt 1000) {
+              throw "Empty or truncated Windows PDF font asset: $path"
+            }
+          }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-build
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error
