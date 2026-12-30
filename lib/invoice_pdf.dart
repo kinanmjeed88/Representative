@@ -121,7 +121,7 @@ Future<Uint8List> buildInvoicePdf({
           padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: const pw.BoxDecoration(
             color: PdfColors.grey200,
-            borderRadius: const pw.BorderRadius.all(const pw.Radius.circular(8)),
+            borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
           ),
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -153,7 +153,7 @@ Future<Uint8List> buildInvoicePdf({
           padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: pw.BoxDecoration(
             border: pw.Border.all(width: 0.5, color: PdfColors.grey400),
-            borderRadius: const pw.BorderRadius.all(const pw.Radius.circular(6)),
+            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
           ),
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -212,7 +212,7 @@ Future<Uint8List> buildInvoicePdf({
               padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: const pw.BoxDecoration(
                 color: PdfColors.grey200,
-                borderRadius: const pw.BorderRadius.all(const pw.Radius.circular(6)),
+                borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
               ),
               child: pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,

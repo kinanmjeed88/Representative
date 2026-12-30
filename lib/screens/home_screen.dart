@@ -60,7 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         kAppName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 18),
+                        style: TextStyle(fontSize: 18),
                       ),
                       Text(
                         p.displayName.isEmpty

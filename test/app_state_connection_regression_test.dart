@@ -9,7 +9,7 @@ void main() {
   test('Supabase failure keeps the current session and reports the error',
       () async {
     final app = AppState.instance;
-    final user = const User(
+    const user = User(
       id: '10000000-0000-0000-0000-000000000001',
       appMetadata: <String, dynamic>{},
       userMetadata: <String, dynamic>{},

@@ -60,8 +60,8 @@ void main() {
           body: Column(
             children: <Widget>[
               const Row(
-                children: const <Widget>[
-                  const Expanded(
+                children: <Widget>[
+                  Expanded(
                     child: StatCard(
                       label: 'طلبات اليوم',
                       value: '4',
@@ -69,8 +69,8 @@ void main() {
                       subtitle: '1,200 د.ع',
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  const Expanded(
+                  SizedBox(width: 12),
+                  Expanded(
                     child: StatCard(
                       label: 'الأسبوع',
                       value: '8',
