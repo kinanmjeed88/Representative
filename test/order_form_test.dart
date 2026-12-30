@@ -184,7 +184,7 @@ void main() {
     ];
 
     await tester.pumpWidget(
-      MaterialApp(home: CustomersScreen()),
+      const MaterialApp(home: const CustomersScreen()),
     );
     expect(find.text(customer.name), findsOneWidget);
     expect(find.textContaining('عدد الفواتير'), findsNothing);

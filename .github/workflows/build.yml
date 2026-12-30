@@ -22,7 +22,15 @@ jobs:
       - run: flutter config --no-analytics
       - run: flutter pub get
       - run: flutter test
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      # Errors, warnings, and infos all fail the build. No ignores or flags hide them.
+      - run: flutter analyze
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: 2.9.10
+      - name: Edge Function password policy tests
+        run: deno test --allow-read supabase/functions/_shared/password_test.ts
+      - name: Type-check Edge Functions
+        run: deno check supabase/functions/account-manager/index.ts supabase/functions/main-account-settings/index.ts
 
   android:
     name: Android APK

@@ -43,8 +43,8 @@ void main() {
       ),
     );
 
-    final notificationKey = const ValueKey<String>('notifications-button');
-    final themeKey = const ValueKey<String>('theme-mode-button');
+    const notificationKey = ValueKey<String>('notifications-button');
+    const themeKey = ValueKey<String>('theme-mode-button');
     final notificationButton = find.descendant(
       of: find.byKey(notificationKey),
       matching: find.byType(IconButton),

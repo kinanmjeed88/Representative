@@ -184,7 +184,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 }
 
 class ProductFormDialog extends StatefulWidget {
-  const ProductFormDialog({this.existing});
+  const ProductFormDialog({super.key, this.existing});
   final Product? existing;
 
   @override

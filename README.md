@@ -81,7 +81,7 @@ flutter build windows --release
 
 ### حساب ثانوي
 
-يُنشأ حساب ثانوي من شاشة **الحسابات الثانوية** باستخدام بريد وكلمة مرور (8 أحرف على الأقل). تستدعي الواجهة Edge Function باسم `account-manager`، والتي:
+يُنشأ حساب ثانوي من شاشة **الحسابات الثانوية** باستخدام بريد وكلمة مرور (6 أحرف على الأقل، وهي القاعدة نفسها في التطبيق والدالتين). تستدعي الواجهة Edge Function باسم `account-manager`، والتي:
 
 - تتحقق من JWT المستخدم وتتطلب حساباً رئيسياً نشطاً.
 - تستخدم `SUPABASE_SERVICE_ROLE_KEY` (أو البديل `ACCOUNT_MANAGER_SERVICE_KEY`) فقط داخل بيئة Function على الخادم.
@@ -113,7 +113,7 @@ flutter build windows --release
 
 `.github/workflows/build.yml` يشغّل على push وpull request وmanual dispatch:
 
-- Analyze: `flutter pub get`، `flutter test`، `flutter analyze`.
+- Analyze: `flutter pub get`، `flutter test`، `flutter analyze` بدون أعلام تخفي الأخطاء، ثم `deno test --allow-read supabase/functions/_shared/password_test.ts` و`deno check` لدوال Edge.
 - Android: `flutter build apk --release` وارتفاع artifact باسم `android-apk`.
 - Windows على `windows-2022`: `flutter build windows --release` وارتفاع artifact باسم `windows-build`.
 

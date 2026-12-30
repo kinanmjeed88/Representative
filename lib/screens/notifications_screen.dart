@@ -89,7 +89,7 @@ class NotificationsScreen extends StatelessWidget {
                   isThreeLine: true,
                   trailing: n.orderId == null
                       ? null
-                      : Icon(Icons.arrow_forward_ios, size: 16),
+                      : const Icon(Icons.arrow_forward_ios, size: 16),
                   onTap: () => _openNotification(context, n),
                 ),
               );

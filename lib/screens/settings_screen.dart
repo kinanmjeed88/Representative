@@ -4,6 +4,7 @@ import '../app_navigation.dart';
 import '../app_state.dart';
 import '../app_theme.dart';
 import '../models.dart';
+import '../password_policy.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -34,7 +35,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (_) => _MainAccountFormDialog(profile: profile),
     );
-    if (saved == true && context.mounted) {
+    if (saved == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم حفظ معلومات الحساب الرئيسي.')),
       );
@@ -231,8 +232,8 @@ class _MainAccountFormDialogState extends State<_MainAccountFormDialog> {
                   validator: (value) {
                     if (value != null &&
                         value.isNotEmpty &&
-                        value.length < 8) {
-                      return 'كلمة المرور 8 أحرف على الأقل';
+                        !isPasswordLongEnough(value)) {
+                      return passwordTooShortMessage;
                     }
                     return null;
                   },

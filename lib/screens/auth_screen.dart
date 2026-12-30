@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../config.dart';
 import '../widgets.dart';
+import '../password_policy.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -177,8 +178,8 @@ class _AuthScreenState extends State<AuthScreen> {
                               : null,
                         ),
                       ),
-                      validator: (v) => (v == null || v.length < 8)
-                          ? 'كلمة المرور 8 أحرف على الأقل'
+                      validator: (v) => (v == null || !isPasswordLongEnough(v))
+                          ? passwordTooShortMessage
                           : null,
                     ),
                     if (locked) ...<Widget>[

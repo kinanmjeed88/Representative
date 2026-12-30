@@ -59,8 +59,8 @@ void main() {
         home: Scaffold(
           body: Column(
             children: <Widget>[
-              Row(
-                children: <Widget>[
+              const Row(
+                children: const <Widget>[
                   const Expanded(
                     child: StatCard(
                       label: 'طلبات اليوم',
