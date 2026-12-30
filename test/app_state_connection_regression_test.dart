@@ -11,8 +11,10 @@ void main() {
     final app = AppState.instance;
     final user = User(
       id: '10000000-0000-0000-0000-000000000001',
-      audience: 'authenticated',
-      createdAt: DateTime.utc(2026, 1, 1),
+      appMetadata: <String, dynamic>{},
+      userMetadata: <String, dynamic>{},
+      aud: 'authenticated',
+      createdAt: '2026-01-01T00:00:00.000Z',
     );
     final profile = Profile(
       id: user.id,
