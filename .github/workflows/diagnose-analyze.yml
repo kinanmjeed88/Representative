@@ -22,10 +22,10 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - name: Analyze (machine format, no fatal flags)
+      - name: Analyze (no fatal flags)
         run: |
           set +e
-          flutter analyze --format=machine > analyze.txt 2>&1
+          flutter analyze > analyze.txt 2>&1
           echo "exit=$?" >> analyze.txt
           set -e
           cat analyze.txt
@@ -35,7 +35,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo "### flutter analyze report (machine format)"
+            echo "### flutter analyze report"
             echo '```'
             tail -c 60000 analyze.txt
             echo '```'
