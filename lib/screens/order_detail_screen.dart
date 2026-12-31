@@ -224,9 +224,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               tooltip: 'تغيير الحالة',
               initialValue: o.status,
               onSelected: (s) async {
+                final messenger = ScaffoldMessenger.of(context);
                 final error = await app.setOrderStatus(o.id, s);
                 if (error != null && mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  messenger.showSnackBar(
                     SnackBar(content: Text(error)),
                   );
                 }
