@@ -1260,6 +1260,82 @@ class AppState extends ChangeNotifier {
     return <OrderItem>[for (final row in result) OrderItem.fromMap(asMap(row))];
   }
 
+  /// Reads the invoice and its latest stock-review audit entry. The database
+  /// applies the same store/read permission checks as the orders tables.
+  Future<OrderStockReview> orderStockReview(String orderId) async {
+    final revision = _authGuard.revision;
+    final result = await db.rpc<List<dynamic>>(
+      'get_order_stock_review',
+      params: <String, dynamic>{'p_order_id': orderId},
+    );
+    if (!_authGuard.isCurrent(revision)) {
+      throw StateError(_authCancelledMessage);
+    }
+    if (result.isEmpty) {
+      throw StateError('لم يتم العثور على تفاصيل مراجعة المخزون.');
+    }
+    return OrderStockReview.fromMap(asMap(result.first));
+  }
+
+  /// Records a main-account review decision. Reconciliation deliberately does
+  /// not change product stock; subsequent stock transitions use the existing
+  /// exactly-once order state machine.
+  Future<String?> reviewOrderStock(
+    String orderId, {
+    required String decision,
+    String? evidenceType,
+    String? evidenceRef,
+    String? note,
+  }) async {
+    if (!isMain) return 'فقط الحساب الرئيسي يمكن مراجعة مخزون الفاتورة.';
+    final cleanDecision = decision.trim();
+    final cleanEvidenceType = evidenceType?.trim();
+    final cleanEvidenceRef = evidenceRef?.trim();
+    final cleanNote = note?.trim() ?? '';
+    if (!<String>{'keep_unknown', 'deducted', 'restored', 'not_deducted'}
+        .contains(cleanDecision)) {
+      return 'قرار مراجعة المخزون غير صالح.';
+    }
+    if (cleanNote.length > 2000) return 'ملاحظة المراجعة طويلة جداً.';
+    if ((cleanEvidenceType == null || cleanEvidenceType.isEmpty) !=
+        (cleanEvidenceRef == null || cleanEvidenceRef.isEmpty)) {
+      return 'يجب إدخال نوع الدليل ومرجعه معاً.';
+    }
+    if (cleanEvidenceRef != null && cleanEvidenceRef.length > 500) {
+      return 'مرجع الدليل طويل جداً.';
+    }
+    if (cleanDecision != 'keep_unknown' &&
+        (!<String>{'physical_count', 'documented_review'}
+                .contains(cleanEvidenceType) ||
+            cleanEvidenceRef == null ||
+            cleanEvidenceRef.isEmpty)) {
+      return 'التسوية تتطلب دليلاً موثّقاً: جرد فعلي أو مراجعة موثقة بمرجع.';
+    }
+    if (cleanDecision == 'keep_unknown' &&
+        cleanEvidenceType != null &&
+        cleanEvidenceType != 'review_note') {
+      return 'عند الإبقاء على unknown يمكن استخدام ملاحظة مراجعة فقط.';
+    }
+
+    return runStoreMutation(
+      mutation: () async {
+        await db.rpc('review_order_stock', params: <String, dynamic>{
+          'p_order_id': orderId,
+          'p_decision': cleanDecision,
+          'p_evidence_type': cleanEvidenceType == null || cleanEvidenceType.isEmpty
+              ? null
+              : cleanEvidenceType,
+          'p_evidence_ref': cleanEvidenceRef == null || cleanEvidenceRef.isEmpty
+              ? null
+              : cleanEvidenceRef,
+          'p_note': cleanNote,
+        });
+      },
+      refresh: refreshAll,
+      onRefreshError: _handleRefreshError,
+    );
+  }
+
   Future<String?> setOrderStatus(String orderId, String status) async {
     if (!isMain) return 'فقط الحساب الرئيسي يمكن تغيير حالة الفاتورة.';
     final revision = _authGuard.revision;

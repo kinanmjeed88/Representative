@@ -167,7 +167,31 @@ async function main() {
     assert.equal(await stock(choiceRace.productIds[0]), expectedStock);
     console.log('PASS concurrent different choices have exactly one winner');
 
-    console.log('ALL 3 REAL POSTGRES CONCURRENCY TESTS PASSED');
+    // Two main-account reviews of the same unknown invoice serialize on the
+    // order row. Exactly one documented decision can resolve it; the loser
+    // cannot repeat a deduction or restoration.
+    const reviewRace = await makeOrder([2, 3]);
+    await admin.query('update public.order_stock_states set state=$2 where order_id=$1', [reviewRace.orderId, 'unknown']);
+    const reviewResults = await Promise.allSettled([
+      asMain(first, 'select public.review_order_stock($1::uuid,$2::text,$3::text,$4::text,$5::text)', [reviewRace.orderId, 'deducted', 'physical_count', 'review-count-a', '']),
+      asMain(second, 'select public.review_order_stock($1::uuid,$2::text,$3::text,$4::text,$5::text)', [reviewRace.orderId, 'not_deducted', 'documented_review', 'review-document-b', '']),
+    ]);
+    assert.equal(reviewResults.filter((result) => result.status === 'fulfilled').length, 1, JSON.stringify(reviewResults));
+    assert.equal(reviewResults.filter((result) => result.status === 'rejected').length, 1, JSON.stringify(reviewResults));
+    const reviewFailure = reviewResults.find((result) => result.status === 'rejected');
+    assert.match(String(reviewFailure.reason.message), /مسبقاً/);
+    const resolvedReview = await admin.query('select state from public.order_stock_states where order_id=$1', [reviewRace.orderId]);
+    assert(['deducted', 'not_deducted'].includes(resolvedReview.rows[0].state));
+    const reviewLog = await admin.query('select * from public.order_stock_review_log where order_id=$1', [reviewRace.orderId]);
+    assert.equal(reviewLog.rows.length, 1);
+    assert.equal(reviewLog.rows[0].review_status, 'resolved');
+    assert.equal(reviewLog.rows[0].stock_changed, false);
+    for (let index = 0; index < reviewRace.productIds.length; index += 1) {
+      assert.equal(await stock(reviewRace.productIds[index]), 100 - reviewRace.quantities[index]);
+    }
+    console.log('PASS concurrent unknown-stock reviews have exactly one winner');
+
+    console.log('ALL 4 REAL POSTGRES CONCURRENCY TESTS PASSED');
   } finally {
     await Promise.all(clients.map((client) => client.end().catch(() => {})));
   }

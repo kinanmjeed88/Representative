@@ -433,12 +433,147 @@ async function main() {
   assert.equal(await stock(allowedCustomer.productIds[0]), allowedCustomerStock);
   pass('customer and invoice permissions remain independent and fail closed');
 
+  // Unknown-stock review is read-only until a main account records a documented
+  // decision. It never changes product balances or other invoices.
+  const reviewFixture = await makeFixture({ state: 'unknown', quantities: [2, 3] });
+  const reviewStockBefore = await Promise.all(reviewFixture.productIds.map(stock));
+  const reviewDetail = await asUser(MAIN, 'select * from public.get_order_stock_review($1::uuid)', [reviewFixture.orderId]);
+  const reviewRow = reviewDetail.rows[0];
+  const reviewOrderNumber = (await rows('select order_number from public.orders where id=$1', [reviewFixture.orderId]))[0].order_number;
+  assert.equal(reviewRow.stock_state, 'unknown');
+  assert.equal(reviewRow.order_number, reviewOrderNumber);
+  assert.equal(reviewRow.customer_name, reviewFixture.customerName);
+  const reviewItems = typeof reviewRow.items === 'string' ? JSON.parse(reviewRow.items) : reviewRow.items;
+  assert.equal(reviewItems.length, 2);
+  assert.deepEqual(reviewItems.map(item => item.quantity), [2, 3]);
+  assert.equal(await state(reviewFixture.orderId), 'unknown');
+  assert.deepEqual(await Promise.all(reviewFixture.productIds.map(stock)), reviewStockBefore);
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId])).length, 0);
+  pass('unknown review exposes invoice/items without changing stock or state');
+
+  await expectError(
+    SECONDARY,
+    'select public.review_order_stock($1::uuid,$2::text,$3::text,$4::text,$5::text)',
+    [reviewFixture.orderId, 'deducted', 'physical_count', 'unauthorized-count', ''],
+    /فقط الحساب الرئيسي/,
+  );
+  assert.equal(await state(reviewFixture.orderId), 'unknown');
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId])).length, 0);
+  pass('secondary account cannot resolve unknown stock');
+
+  const keepUnknownSql = 'select public.review_order_stock($1::uuid,$2::text,$3::text,$4::text,$5::text)';
+  const keepUnknownParams = [reviewFixture.orderId, 'keep_unknown', 'review_note', 'manual-note-1', 'reviewed without stock change'];
+  await asUser(MAIN, keepUnknownSql, keepUnknownParams);
+  await asUser(MAIN, keepUnknownSql, keepUnknownParams);
+  let reviewLogs = await rows('select * from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId]);
+  assert.equal(reviewLogs.length, 1);
+  assert.equal(reviewLogs[0].review_status, 'pending');
+  assert.equal(reviewLogs[0].decision, 'keep_unknown');
+  assert.equal(reviewLogs[0].reviewed_by, MAIN);
+  assert.equal(reviewLogs[0].stock_changed, false);
+  assert.equal(await state(reviewFixture.orderId), 'unknown');
+  assert.deepEqual(await Promise.all(reviewFixture.productIds.map(stock)), reviewStockBefore);
+  pass('keep_unknown records an audited review and identical retry is idempotent');
+
+  const resolveSql = 'select public.review_order_stock($1::uuid,$2::text,$3::text,$4::text,$5::text)';
+  await asUser(MAIN, resolveSql, [reviewFixture.orderId, 'deducted', 'physical_count', 'count-sheet-1', 'verified physical count']);
+  assert.equal(await state(reviewFixture.orderId), 'deducted');
+  assert.deepEqual(await Promise.all(reviewFixture.productIds.map(stock)), reviewStockBefore);
+  reviewLogs = await rows('select * from public.order_stock_review_log where order_id=$1 order by reviewed_at, id', [reviewFixture.orderId]);
+  assert.equal(reviewLogs.length, 2);
+  assert.equal(reviewLogs[1].review_status, 'resolved');
+  assert.equal(reviewLogs[1].previous_state, 'unknown');
+  assert.equal(reviewLogs[1].new_state, 'deducted');
+  assert.equal(reviewLogs[1].reviewed_by, MAIN);
+  await expectError(MAIN, resolveSql, [reviewFixture.orderId, 'not_deducted', 'documented_review', 'second-decision', ''], /مسبقاً/);
+  assert.equal(await state(reviewFixture.orderId), 'deducted');
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId])).length, 2);
+  assert.deepEqual(await Promise.all(reviewFixture.productIds.map(stock)), reviewStockBefore);
+  pass('authorized resolution is atomic, audited, and cannot be applied twice');
+
+  // Once provenance is resolved, the existing state machine still performs each
+  // stock transition exactly once; reconciliation itself did not move stock.
+  const reviewedLifecycle = await makeFixture({ state: 'unknown', quantities: [2, 3] });
+  const lifecycleInitial = await Promise.all(reviewedLifecycle.productIds.map(stock));
+  await asUser(MAIN, resolveSql, [reviewedLifecycle.orderId, 'deducted', 'physical_count', 'lifecycle-count', '']);
+  assert.deepEqual(await Promise.all(reviewedLifecycle.productIds.map(stock)), lifecycleInitial);
+  await asUser(MAIN, `select public.update_order_status($1::uuid,'cancelled'::text)`, [reviewedLifecycle.orderId]);
+  assert.equal(await state(reviewedLifecycle.orderId), 'restored');
+  assert.deepEqual(await Promise.all(reviewedLifecycle.productIds.map(stock)), [lifecycleInitial[0] + 2, lifecycleInitial[1] + 3]);
+  await asUser(MAIN, `select public.update_order_status($1::uuid,'cancelled'::text)`, [reviewedLifecycle.orderId]);
+  assert.deepEqual(await Promise.all(reviewedLifecycle.productIds.map(stock)), [lifecycleInitial[0] + 2, lifecycleInitial[1] + 3]);
+  await asUser(MAIN, `select public.update_order_status($1::uuid,'pending'::text)`, [reviewedLifecycle.orderId]);
+  assert.equal(await state(reviewedLifecycle.orderId), 'deducted');
+  assert.deepEqual(await Promise.all(reviewedLifecycle.productIds.map(stock)), lifecycleInitial);
+  await asUser(MAIN, `select public.update_order_status($1::uuid,'pending'::text)`, [reviewedLifecycle.orderId]);
+  assert.deepEqual(await Promise.all(reviewedLifecycle.productIds.map(stock)), lifecycleInitial);
+  pass('resolved unknown invoice cannot duplicate later restore or reserve operations');
+
+  // Duplicate product lines remain visible and are never used to recalculate stock.
+  const duplicateReview = await makeFixture({ state: 'unknown', quantities: [2, 4] });
+  await db.query('update public.order_items set product_id=$2 where order_id=$1 and product_id=$3', [duplicateReview.orderId, duplicateReview.productIds[0], duplicateReview.productIds[1]]);
+  const duplicateBefore = await Promise.all(duplicateReview.productIds.map(stock));
+  const otherUnknown = await makeFixture({ state: 'unknown', quantities: [1] });
+  const otherStock = await stock(otherUnknown.productIds[0]);
+  await asUser(MAIN, resolveSql, [duplicateReview.orderId, 'not_deducted', 'documented_review', 'review-document-2', 'duplicate lines reviewed']);
+  assert.equal(await state(duplicateReview.orderId), 'not_deducted');
+  assert.deepEqual(await Promise.all(duplicateReview.productIds.map(stock)), duplicateBefore);
+  assert.equal(await itemCount(duplicateReview.orderId), 2);
+  assert.equal(await state(otherUnknown.orderId), 'unknown');
+  assert.equal(await stock(otherUnknown.productIds[0]), otherStock);
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [otherUnknown.orderId])).length, 0);
+  pass('multi-item and duplicate-product review preserves balances and other invoices');
+
+  // Force a failure after the state update but before the audit insert. The
+  // surrounding RPC transaction must roll back both the state and any log row.
+  const atomicReview = await makeFixture({ state: 'unknown', quantities: [2] });
+  const atomicStock = await stock(atomicReview.productIds[0]);
+  await db.query(`
+    create or replace function public.fail_unknown_review_test() returns trigger
+    language plpgsql as $fn$
+    begin
+      if new.evidence_ref = 'fail-midway' then
+        raise exception 'forced review failure';
+      end if;
+      return new;
+    end;
+    $fn$
+  `);
+  await db.query(`
+    create trigger fail_unknown_review_test
+    before insert on public.order_stock_review_log
+    for each row execute function public.fail_unknown_review_test()
+  `);
+  await expectError(MAIN, resolveSql, [atomicReview.orderId, 'deducted', 'physical_count', 'fail-midway', ''], /forced review failure/);
+  await db.query('drop trigger fail_unknown_review_test on public.order_stock_review_log');
+  await db.query('drop function public.fail_unknown_review_test()');
+  assert.equal(await state(atomicReview.orderId), 'unknown');
+  assert.equal(await stock(atomicReview.productIds[0]), atomicStock);
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [atomicReview.orderId])).length, 0);
+  pass('mid-reconciliation failure rolls back state and audit writes completely');
+
+  // The audit trail is append-only even for the database owner.
+  await assert.rejects(
+    db.query('update public.order_stock_review_log set note=$1 where order_id=$2', ['changed', reviewFixture.orderId]),
+    /لا يمكن تعديله أو حذفه/,
+  );
+  await assert.rejects(
+    db.query('delete from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId]),
+    /لا يمكن تعديله أو حذفه/,
+  );
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId])).length, 2);
+  pass('review history cannot be updated or deleted');
+
   // API roles cannot use metadata tables or internal helpers, and cannot
   // bypass the RPC with direct order deletes.
   const privileges = (await rows(`
     select
       has_table_privilege('authenticated','public.order_stock_states','SELECT') as state_select,
       has_table_privilege('authenticated','public.order_deletion_log','SELECT') as log_select,
+      has_table_privilege('authenticated','public.order_stock_review_log','SELECT') as review_log_select,
+      has_function_privilege('authenticated','public.get_order_stock_review(uuid)','EXECUTE') as review_read_execute,
+      has_function_privilege('authenticated','public.review_order_stock(uuid,text,text,text,text)','EXECUTE') as review_execute,
+      has_function_privilege('authenticated','public.prevent_order_stock_review_log_change()','EXECUTE') as review_guard_execute,
       has_function_privilege('authenticated','public.restore_order_stock(uuid)','EXECUTE') as restore_execute,
       has_function_privilege('authenticated','public.reserve_order_stock(uuid)','EXECUTE') as reserve_execute,
       has_function_privilege('authenticated','public.delete_order(uuid,boolean)','EXECUTE') as delete_execute,
@@ -451,6 +586,10 @@ async function main() {
   `))[0];
   assert.equal(privileges.state_select, false);
   assert.equal(privileges.log_select, false);
+  assert.equal(privileges.review_log_select, false);
+  assert.equal(privileges.review_read_execute, true);
+  assert.equal(privileges.review_execute, true);
+  assert.equal(privileges.review_guard_execute, false);
   assert.equal(privileges.restore_execute, false);
   assert.equal(privileges.reserve_execute, false);
   assert.equal(privileges.delete_execute, true);

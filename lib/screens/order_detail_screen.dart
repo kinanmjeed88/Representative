@@ -14,6 +14,7 @@ import '../utils.dart';
 import '../widgets.dart';
 import 'new_order_screen.dart';
 import 'order_delete_dialog.dart';
+import 'stock_review_dialog.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({super.key, required this.order});
@@ -28,11 +29,61 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   bool _loading = true;
   bool _pdfBusy = false;
   String? _loadError;
+  OrderStockReview? _stockReview;
+  String? _stockReviewError;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadStockReview();
+  }
+
+  Future<void> _loadStockReview() async {
+    final app = AppState.instance;
+    if (!app.isMain && !app.can(kPermViewOrders) && !app.can(kPermViewStats)) {
+      return;
+    }
+    setState(() => _stockReviewError = null);
+    try {
+      final review = await app.orderStockReview(widget.order.id);
+      if (mounted) setState(() => _stockReview = review);
+    } catch (e) {
+      if (mounted) setState(() => _stockReviewError = errorText(e));
+    }
+  }
+
+  Future<void> _openStockReview() async {
+    var review = _stockReview;
+    if (review == null) {
+      try {
+        review = await AppState.instance.orderStockReview(widget.order.id);
+      } catch (e) {
+        if (mounted) {
+          setState(() => _stockReviewError = errorText(e));
+        }
+        return;
+      }
+    }
+    final reviewData = review;
+    if (!mounted || reviewData == null) return;
+    final confirmed = await showStockReviewDialog(
+      context,
+      review: reviewData,
+      canReconcile: AppState.instance.isMain,
+      onConfirm: (decision, {evidenceType, evidenceRef, note}) =>
+          AppState.instance.reviewOrderStock(
+        reviewData.orderId,
+        decision: decision,
+        evidenceType: evidenceType,
+        evidenceRef: evidenceRef,
+        note: note,
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _loadStockReview();
+      await _load();
+    }
   }
 
   Future<void> _load() async {
@@ -259,6 +310,39 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             if (_pdfBusy) ...<Widget>[
               const SizedBox(height: 8),
               const LinearProgressIndicator(),
+            ],
+            if (_stockReview?.isUnknown == true) ...<Widget>[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Text(
+                      'حالة مخزون هذه الفاتورة unknown؛ لا يمكن الجزم بخصم المواد أو إرجاعها.',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _openStockReview,
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: const Text('مراجعة المخزون وتسوية موثقة'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (_stockReviewError != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text('تعذّر تحميل مراجعة المخزون: $_stockReviewError'),
+              TextButton(
+                onPressed: _loadStockReview,
+                child: const Text('إعادة المحاولة'),
+              ),
             ],
             if (_loadError != null) ...<Widget>[
               const SizedBox(height: 8),
