@@ -271,6 +271,19 @@ class OrderItem {
       );
 }
 
+/// One row returned by Postgres `get_top_items(p_limit)`.
+class TopItem {
+  const TopItem({required this.name, required this.quantity});
+
+  final String name;
+  final int quantity;
+
+  factory TopItem.fromMap(Map<String, dynamic> map) => TopItem(
+        name: toStr(map['product_name']),
+        quantity: toIntValue(map['quantity']),
+      );
+}
+
 class AppNotification {
   AppNotification({
     required this.id,

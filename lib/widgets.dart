@@ -80,7 +80,7 @@ class StatCard extends StatelessWidget {
             children: <Widget>[
               CircleAvatar(
                 radius: 16,
-                backgroundColor: c.withOpacity(0.15),
+                backgroundColor: c.withAlpha(38),
                 child: Icon(icon, color: c, size: 18),
               ),
               const SizedBox(width: 8),
@@ -225,7 +225,7 @@ class ActionTile extends StatelessWidget {
                 children: <Widget>[
                   CircleAvatar(
                     radius: 16,
-                    backgroundColor: c.withOpacity(0.15),
+                    backgroundColor: c.withAlpha(38),
                     child: Icon(icon, color: c, size: 19),
                   ),
                   if (badge > 0)

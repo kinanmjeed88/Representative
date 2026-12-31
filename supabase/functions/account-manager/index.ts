@@ -293,6 +293,25 @@ async function main(request: Request) {
       "return=representation",
     );
     if (!updated.ok) {
+      // Roll back the auth email change so auth and profiles stay consistent
+      // (mirrors the create path, which deletes the auth user when profile
+      // provisioning fails; here the user already exists, so restore the
+      // previous email instead). A changed password cannot be restored
+      // because the old one is unknown, but the email is what links the
+      // auth user to its profile row.
+      if (authUpdate.email !== undefined) {
+        const rollback = await authAdmin(
+          `/admin/users/${encodeURIComponent(targetId)}`,
+          "PUT",
+          { email: target.email, email_confirm: true },
+        );
+        if (!rollback.ok) {
+          console.error(
+            `Could not roll back auth email for ${targetId}:`,
+            rollback.data,
+          );
+        }
+      }
       return json(
         { error: errorMessage(updated.data, "Could not update profile") },
         updated.status,

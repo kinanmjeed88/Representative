@@ -140,13 +140,37 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
       listenable: AppState.instance,
       builder: (context, _) {
         final app = AppState.instance;
-        if (!app.bootstrapped) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        }
-        if (app.authUser == null || app.profile == null) {
-          return const AuthScreen();
-        }
-        return const HomeScreen();
+        return Column(
+          children: <Widget>[
+            if (app.error != null)
+              MaterialBanner(
+                leading: const Icon(Icons.error_outline),
+                content: Text(app.error!),
+                actions: <Widget>[
+                  TextButton(
+                    onPressed: () {
+                      app.clearError();
+                      app.refreshAll();
+                    },
+                    child: const Text('إعادة'),
+                  ),
+                  TextButton(
+                    onPressed: app.clearError,
+                    child: const Text('إغلاق'),
+                  ),
+                ],
+              ),
+            Expanded(
+              child: !app.bootstrapped
+                  ? const Scaffold(
+                      body: Center(child: CircularProgressIndicator()),
+                    )
+                  : (app.authUser == null || app.profile == null)
+                      ? const AuthScreen()
+                      : const HomeScreen(),
+            ),
+          ],
+        );
       },
     );
   }

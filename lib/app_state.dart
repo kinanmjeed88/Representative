@@ -134,6 +134,7 @@ class AppState extends ChangeNotifier {
   List<Product> products = <Product>[];
   List<Customer> customers = <Customer>[];
   List<OrderRow> orders = <OrderRow>[];
+  List<TopItem> topItems = <TopItem>[];
   List<AppNotification> notifications = <AppNotification>[];
 
   final Map<String, int> _statCounts = <String, int>{
@@ -446,6 +447,7 @@ class AppState extends ChangeNotifier {
     products = <Product>[];
     customers = <Customer>[];
     orders = <OrderRow>[];
+    topItems = <TopItem>[];
     notifications = <AppNotification>[];
     _knownNotificationIds.clear();
     _notificationProfileId = null;
@@ -462,6 +464,11 @@ class AppState extends ChangeNotifier {
 
   // -------------------- Loading and synchronization --------------------
 
+  void clearError() {
+    error = null;
+    notifyListeners();
+  }
+
   void _handleRefreshError(Object error) {
     if (authUser == null || profile == null) return;
     this.error = errorText(error);
@@ -475,6 +482,7 @@ class AppState extends ChangeNotifier {
     if (!canAccessCustomers) customers = <Customer>[];
     if (!canAccessOrders) orders = <OrderRow>[];
     if (!can(kPermViewStats)) {
+      topItems = <TopItem>[];
       _statsLoaded = false;
       for (final key in _statCounts.keys) {
         _statCounts[key] = 0;
@@ -538,10 +546,25 @@ class AppState extends ChangeNotifier {
         if (canAccessCustomers) _loadCustomers(),
         if (canAccessOrders) _loadOrders(),
         if (isMain) _loadNotifications(),
-        if (can(kPermViewStats)) _loadStats(),
+        if (can(kPermViewStats)) ...<Future<void>>[
+          _loadStats(),
+          _loadTopItems(),
+        ],
       ];
       await Future.wait(requests);
-      if (_authGuard.isCurrent(revision)) error = null;
+      if (!_authGuard.isCurrent(revision)) return;
+      // After current_main_id() was hardened, an inactive or deleted main
+      // parent hides every store table from a secondary account. Fail closed
+      // with an explicit reason instead of showing empty lists inside the app.
+      if (!isMain &&
+          (mainProfile == null ||
+              !mainProfile!.isActive ||
+              mainProfile!.deletedAt != null)) {
+        error = 'الحساب الرئيسي موقوف أو محذوف؛ لا يمكن عرض بيانات المتجر.';
+        await _clearAfterFailedAuth();
+        return;
+      }
+      error = null;
     } catch (e) {
       if (_authGuard.isCurrent(revision)) error = errorText(e);
     } finally {
@@ -610,6 +633,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> _loadCustomers() async {
     final revision = _authGuard.revision;
+    // Full-table snapshot keeps filtering instant on the device. If a store
+    // grows past a few thousand rows, replace this with keyset pagination.
     final result = await db
         .from('customers')
         .select('*')
@@ -642,6 +667,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _loadOrders() async {
     final revision = _authGuard.revision;
+    // Same trade-off as _loadCustomers: one snapshot per refresh, no paging.
     final result = await db
         .from('orders')
         .select('*')
@@ -741,6 +767,19 @@ class AppState extends ChangeNotifier {
     // A partial response is not a successful server snapshot. Keep the local
     // fallback rather than presenting missing periods as genuine zeroes.
     _statsLoaded = seen.length == _statCounts.length;
+  }
+
+  Future<void> _loadTopItems() async {
+    final revision = _authGuard.revision;
+    if (!_authGuard.isCurrent(revision)) return;
+    final result = await db.rpc<List<dynamic>>(
+      'get_top_items',
+      params: <String, dynamic>{'p_limit': 10},
+    );
+    if (!_authGuard.isCurrent(revision)) return;
+    topItems = <TopItem>[
+      for (final row in result) TopItem.fromMap(asMap(row)),
+    ];
   }
 
   int _countSince(DateTime start) {
@@ -1224,7 +1263,9 @@ class AppState extends ChangeNotifier {
       if (!_authGuard.isCurrent(revision)) return _authCancelledMessage;
       final index = orders.indexWhere((order) => order.id == orderId);
       if (index >= 0) {
-        orders[index] = orders[index].copyWith(status: status);
+        final previous = orders[index];
+        applyOrderStatusToStats(_statCounts, _statTotals, previous, status);
+        orders[index] = previous.copyWith(status: status);
       }
       notifyListeners();
       return null;

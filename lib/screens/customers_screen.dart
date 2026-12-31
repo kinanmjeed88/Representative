@@ -141,12 +141,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                   .toList()
                               : <OrderRow>[];
                           final count = orders.length;
-                          final total = orders.fold<num>(
-                            0,
-                            (sum, order) => sum + order.total,
-                          );
+                          final total = activeCustomerTotal(orders);
                           final invoiceSummary = canViewOrders
-                              ? '\nعدد الفواتير: $count • الإجمالي: ${fmtMoney(total)}'
+                              ? '\nعدد الفواتير: $count'
+                                  '${app.pricesEnabled ? ' • الإجمالي: ${fmtMoney(total)}' : ''}'
                               : '';
                           return Card(
                             elevation: 0,
@@ -345,7 +343,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                   .where((order) => order.customerId == customer.id)
                   .toList()
               : <OrderRow>[];
-          final total = orders.fold<num>(0, (sum, order) => sum + order.total);
+          final total = activeCustomerTotal(orders);
           return ListView(
             padding: const EdgeInsets.all(16),
             children: <Widget>[
@@ -374,12 +372,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                           'عدد الفواتير',
                           '${orders.length}',
                         ),
-                        _info(
-                          context,
-                          Icons.payments,
-                          'إجمالي الفواتير',
-                          '${fmtMoney(total)} د.ع',
-                        ),
+                        if (app.pricesEnabled)
+                          _info(
+                            context,
+                            Icons.payments,
+                            'إجمالي الفواتير',
+                            '${fmtMoney(total)} د.ع',
+                          ),
                       ],
                     ],
                   ),
@@ -416,10 +415,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                         '${fmtDateTime(order.createdAt)} • ${statusLabel(order.status)}'
                         '${app.displayCreator(order).isEmpty ? '' : ' • ${app.displayCreator(order)}'}',
                       ),
-                      trailing: Text(
-                        fmtMoney(order.total),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                      trailing: app.pricesEnabled
+                          ? Text(
+                              fmtMoney(order.total),
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            )
+                          : null,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => OrderDetailScreen(order: order),

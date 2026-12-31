@@ -201,7 +201,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 }
               },
               itemBuilder: (_) => <PopupMenuEntry<String>>[
-                if (app.can(kPermEditOrders))
+                if (app.can(kPermEditOrders) && o.status != 'cancelled')
                   const PopupMenuItem<String>(
                     value: 'edit',
                     child: ListTile(
@@ -223,7 +223,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             PopupMenuButton<String>(
               tooltip: 'تغيير الحالة',
               initialValue: o.status,
-              onSelected: (s) => app.setOrderStatus(o.id, s),
+              onSelected: (s) async {
+                final error = await app.setOrderStatus(o.id, s);
+                if (error != null && mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(error)),
+                  );
+                }
+              },
               itemBuilder: (ctx) => <PopupMenuEntry<String>>[
                 const PopupMenuItem<String>(value: 'pending', child: Text('قيد الانتظار')),
                 const PopupMenuItem<String>(value: 'confirmed', child: Text('مؤكد')),
