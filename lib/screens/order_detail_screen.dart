@@ -13,6 +13,7 @@ import '../models.dart';
 import '../utils.dart';
 import '../widgets.dart';
 import 'new_order_screen.dart';
+import 'order_delete_dialog.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({super.key, required this.order});
@@ -96,37 +97,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Future<void> _delete(OrderRow order) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('حذف الفاتورة #${order.orderNumber}'),
-        content: const Text(
-          'سيتم حذف الفاتورة وموادها نهائياً وإعادة الكميات إلى المخزون. '
-          'لا يمكن التراجع عن هذا الإجراء.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('حذف الفاتورة'),
-          ),
-        ],
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final confirmed = await showOrderDeleteDialog(
+      context,
+      orderNumber: order.orderNumber,
+      onConfirm: (restoreStock) => AppState.instance.deleteOrder(
+        order.id,
+        restoreStock: restoreStock,
       ),
     );
     if (confirmed != true || !mounted) return;
-    final error = await AppState.instance.deleteOrder(order.id);
-    if (!mounted) return;
-    if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
-      );
-      return;
-    }
-    if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+    messenger.showSnackBar(
+      const SnackBar(content: Text('تم حذف الفاتورة بنجاح')),
+    );
+    if (navigator.canPop()) navigator.pop();
   }
 
   Future<void> _runPdfAction(OrderRow order, bool print) async {

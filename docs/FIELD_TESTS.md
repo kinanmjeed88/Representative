@@ -11,6 +11,7 @@
 | الأذونات والمنصات | `test/platform_compat_test.dart` | `POST_NOTIFICATIONS` و`VIBRATE`، وجود `notification.wav`، `minSdk` ≥ 21، Windows runner ومعرّف GUID |
 | PDF والخطوط | `test/invoice_pdf_test.dart` | توليد PDF فعلي بخط Amiri المضمّن، ترتيب الأعمدة العربية |
 | كلمة المرور | `test/password_policy_test.dart`، `supabase/functions/_shared/password_test.ts` | 5 يُرفض، 6 يُقبل، الأطول يُقبل، تطابق الدالتين |
+| حوار حذف الفاتورة | `test/order_delete_dialog_test.dart` | لا اختيار افتراضي، اختيار الإرجاع/عدمه، التقدم، وإظهار الخطأ |
 | بناء | `build.yml` | APK وWindows release، وفحص خطوط PDF في حزمة Windows |
 
 **لا تغطي الاختبارات الآلية:** الصوت الفعلي، ظهور الإشعار على شاشة الجهاز، الطباعة إلى طابعة، سلوك الإشعارات عند إغلاق التطبيق، أو تفاعل الأذونات الحقيقي.

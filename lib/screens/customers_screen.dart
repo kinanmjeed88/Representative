@@ -9,6 +9,7 @@ import '../utils.dart';
 import '../widgets.dart';
 import 'new_order_screen.dart';
 import 'order_detail_screen.dart';
+import 'stock_choice_dialog.dart';
 
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
@@ -42,45 +43,34 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   Future<void> _delete(Customer customer) async {
     final app = AppState.instance;
+    final messenger = ScaffoldMessenger.of(context);
     final hasInvoices = app.canAccessOrders &&
         app.orders.any((order) => order.customerId == customer.id);
     if (app.canAccessOrders &&
         !app.isMain &&
         hasInvoices &&
         !app.can(kPermDeleteOrders)) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(
           content: Text('لا تملك صلاحية حذف الفواتير المرتبطة بالزبون.'),
         ),
       );
       return;
     }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('حذف الزبون وفواتيره'),
-        content: Text(
-          'سيتم حذف الزبون "${customer.name}" وجميع فواتيره نهائياً. '
-          'سيعاد المخزون المرتبط بتلك الفواتير. لا يمكن التراجع عن هذا الإجراء.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('حذف الزبون وفواتيره'),
-          ),
-        ],
+    final confirmed = await showStockChoiceDialog(
+      context,
+      title: 'حذف الزبون وفواتيره',
+      description: 'سيتم حذف الزبون "${customer.name}" وجميع فواتيره نهائياً.\n'
+          'اختر بوضوح ما يحدث للمخزون:',
+      confirmLabel: 'حذف الزبون وفواتيره',
+      onConfirm: (restoreStock) => AppState.instance.deleteCustomer(
+        customer.id,
+        restoreStock: restoreStock,
       ),
     );
     if (confirmed != true || !mounted) return;
-    final error = await AppState.instance.deleteCustomer(customer.id);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error ?? 'تم حذف الزبون وجميع فواتيره')),
+    messenger.showSnackBar(
+      const SnackBar(content: Text('تم حذف الزبون وجميع فواتيره')),
     );
   }
 
@@ -237,6 +227,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   Future<void> _delete(Customer customer) async {
     final app = AppState.instance;
+    final navigator = Navigator.of(context);
     final hasInvoices = app.canAccessOrders &&
         app.orders.any((order) => order.customerId == customer.id);
     if (app.canAccessOrders &&
@@ -250,37 +241,19 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       );
       return;
     }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('حذف الزبون وفواتيره'),
-        content: Text(
-          'سيتم حذف الزبون "${customer.name}" وجميع فواتيره نهائياً. '
-          'سيعاد المخزون المرتبط بتلك الفواتير. لا يمكن التراجع عن هذا الإجراء.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('حذف الزبون وفواتيره'),
-          ),
-        ],
+    final confirmed = await showStockChoiceDialog(
+      context,
+      title: 'حذف الزبون وفواتيره',
+      description: 'سيتم حذف الزبون "${customer.name}" وجميع فواتيره نهائياً.\n'
+          'اختر بوضوح ما يحدث للمخزون:',
+      confirmLabel: 'حذف الزبون وفواتيره',
+      onConfirm: (restoreStock) => AppState.instance.deleteCustomer(
+        customer.id,
+        restoreStock: restoreStock,
       ),
     );
     if (confirmed != true || !mounted) return;
-    final error = await AppState.instance.deleteCustomer(customer.id);
-    if (!mounted) return;
-    if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
-      );
-      return;
-    }
-    Navigator.of(context).pop();
+    if (navigator.canPop()) navigator.pop();
   }
 
   Future<void> _newInvoice(Customer customer) async {

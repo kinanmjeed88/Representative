@@ -74,6 +74,8 @@ flutter build windows --release
 10. `supabase/migrations/20261230110157_customer_autocomplete_identity_20261230.sql`
 11. `supabase/migrations/20261230161533_20261230110158_secure_parent_profile.sql`
 12. `supabase/migrations/20261230173407_revoke_destructive_table_privileges.sql`
+13. `supabase/migrations/20261230223000_cancel_order_stock_and_edit_guard.sql` — إشعار فقط؛ لا تُطبَّق نسخته القديمة.
+14. `supabase/migrations/20261230235900_invoice_stock_choice_and_state.sql` — مسودة معزولة لحالة المخزون وخيار الحذف الصريح؛ لم تُطبَّق على المشروع البعيد.
 
 الملفات تعالج عزل المتاجر، دوال RPC، RLS، Realtime، منح صلاحيات API، وإنشاء الملفات الرئيسية للمستخدمين القدامى. الملف الخامس يطبّق قفل الحساب الرئيسي العالمي بمؤشر فريد partial، ويمنع writes المباشرة على `profiles` من دور `authenticated`، ويحول أي مكرر main إلى ثانوي تابع لأقدم حساب رئيسي مع نقل بياناته. طُبّق migration `single_main_account_20261229` على مشروع `qeejpdijhksxkmtzpbdj`.
 
@@ -105,9 +107,11 @@ flutter build windows --release
 - `deno test --allow-read supabase/functions/_shared/password_test.ts` لقاعدة كلمة المرور (6 أحرف).
 - `deno check` لدالتي Edge `account-manager` و`main-account-settings`.
 
-ما لا تغطيه أي اختبار آلي في المستودع:
+يجري job مستقل باسم `database` اختبارات PGlite (`current_main_id_rls_test.cjs` و`invoice_stock_test.cjs`) ثم اختبارات التزامن على PostgreSQL 17 حقيقية في قاعدة disposable. اختبارات التزامن تستخدم اتصالين منفصلين وتتحقق من التكرار المتزامن وحالة الإلغاء مقابل الحذف وخياري المخزون المتعارضين.
 
-- اختبار RLS والـtransactions على مشروع Supabase الفعلي: لا يوجد اختبار آلي في المستودع يشغّله CI. الاختبار الموجود `supabase/tests/current_main_id_rls_test.cjs` يعمل على PGlite محلياً (`npm run test:current-main-id`) ولا يتصل بالمشروع.
+ما لا يثبته أي اختبار آلي في المستودع:
+
+- لا يثبت PGlite ولا قاعدة PostgreSQL المعزولة سلوك JWT أو RLS أو migration على مشروع Supabase الفعلي؛ يلزم تحقق منفصل قبل أي نشر بعيد.
 - اختبار التسجيل الثانوي عن بُعد: `supabase/tests/edge_password_smoke.mjs` يعمل على stub محلي ولا يتصل بالإنتاج.
 - الصوت والطباعة والإشعارات على جهاز فعلي: غير مختبرة آلياً، وإجراءاتها في `docs/FIELD_TESTS.md`.
 
@@ -116,6 +120,7 @@ flutter build windows --release
 `.github/workflows/build.yml` يشغّل على push وpull request وmanual dispatch:
 
 - Analyze: `flutter pub get`، `flutter test`، `flutter analyze` بدون أعلام تخفي الأخطاء، ثم `deno test --allow-read supabase/functions/_shared/password_test.ts` و`deno check` لدوال Edge.
+- Database: اختبارات PGlite وPostgreSQL 17 disposable واختبارات التزامن، بدون الاتصال بمشروع Supabase.
 - Android: `flutter build apk --release` وارتفاع artifact باسم `android-apk`.
 - Windows على `windows-2022`: `flutter build windows --release` وارتفاع artifact باسم `windows-build`.
 

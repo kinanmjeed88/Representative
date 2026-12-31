@@ -1167,9 +1167,12 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// Deletes a customer and all of that customer's invoices. Stock restored by
-  /// the RPC is transactional with the deletes; invoices are not orphaned.
-  Future<String?> deleteCustomer(String id) async {
+  /// Deletes a customer and all of that customer's invoices with an explicit
+  /// stock choice. The RPC applies that choice transactionally to every invoice.
+  Future<String?> deleteCustomer(
+    String id, {
+    required bool restoreStock,
+  }) async {
     if (!can(kPermDeleteCustomers)) {
       return 'لا تملك صلاحية حذف الزبائن.';
     }
@@ -1177,6 +1180,7 @@ class AppState extends ChangeNotifier {
       mutation: () async {
         await db.rpc('delete_customer', params: <String, dynamic>{
           'p_customer_id': id,
+          'p_restore_stock': restoreStock,
         });
       },
       refresh: refreshAll,
@@ -1226,12 +1230,16 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  Future<String?> deleteOrder(String orderId) async {
+  Future<String?> deleteOrder(
+    String orderId, {
+    required bool restoreStock,
+  }) async {
     if (!can(kPermDeleteOrders)) return 'لا تملك صلاحية حذف الفواتير.';
     return runStoreMutation(
       mutation: () async {
         await db.rpc('delete_order', params: <String, dynamic>{
           'p_order_id': orderId,
+          'p_restore_stock': restoreStock,
         });
       },
       refresh: refreshAll,

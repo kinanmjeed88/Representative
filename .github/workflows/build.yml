@@ -32,6 +32,40 @@ jobs:
       - name: Type-check Edge Functions
         run: deno check supabase/functions/account-manager/index.ts supabase/functions/main-account-settings/index.ts
 
+  database:
+    name: Postgres database tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: representative_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d representative_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: supabase/tests/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: supabase/tests
+      - run: npm run test:current-main-id
+        working-directory: supabase/tests
+      - run: npm run test:invoice-stock
+        working-directory: supabase/tests
+      - run: npm run test:invoice-stock-concurrency
+        working-directory: supabase/tests
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/representative_test
+
   android:
     name: Android APK
     runs-on: ubuntu-latest
