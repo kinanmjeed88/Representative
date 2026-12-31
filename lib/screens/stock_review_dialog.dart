@@ -149,63 +149,71 @@ class _StockReviewDialogState extends State<StockReviewDialog> {
             ],
             if (!_isResolved) ...<Widget>[
               const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                value: _decision,
-                isExpanded: true,
+              InputDecorator(
                 decoration: const InputDecoration(
                   labelText: 'قرار المراجعة',
                   border: OutlineInputBorder(),
                 ),
-                onChanged: !widget.canReconcile || _busy
-                    ? null
-                    : (value) => setState(() {
-                          _decision = value;
-                          _error = null;
-                        }),
-                items: const <DropdownMenuItem<String>>[
-                  DropdownMenuItem<String>(
-                    value: 'keep_unknown',
-                    child: Text('إبقاء unknown وتسجيل المراجعة'),
-                  ),
-                  DropdownMenuItem<String>(
-                    value: 'deducted',
-                    child: Text('تأكيد أن المخزون مخصوم'),
-                  ),
-                  DropdownMenuItem<String>(
-                    value: 'restored',
-                    child: Text('تأكيد أن المخزون مرجوع'),
-                  ),
-                  DropdownMenuItem<String>(
-                    value: 'not_deducted',
-                    child: Text('تأكيد أن المخزون لم يُخصم'),
-                  ),
-                ],
-              ),
-              if (_needsEvidence) ...<Widget>[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: _evidenceType,
+                child: DropdownButton<String>(
+                  value: _decision,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'نوع الدليل (مطلوب)',
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: _busy
+                  underline: const SizedBox.shrink(),
+                  hint: const Text('اختر قرار المراجعة'),
+                  onChanged: !widget.canReconcile || _busy
                       ? null
                       : (value) => setState(() {
-                            _evidenceType = value;
+                            _decision = value;
                             _error = null;
                           }),
                   items: const <DropdownMenuItem<String>>[
                     DropdownMenuItem<String>(
-                      value: 'physical_count',
-                      child: Text('جرد فعلي موثّق'),
+                      value: 'keep_unknown',
+                      child: Text('إبقاء unknown وتسجيل المراجعة'),
                     ),
                     DropdownMenuItem<String>(
-                      value: 'documented_review',
-                      child: Text('مراجعة موثقة'),
+                      value: 'deducted',
+                      child: Text('تأكيد أن المخزون مخصوم'),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'restored',
+                      child: Text('تأكيد أن المخزون مرجوع'),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'not_deducted',
+                      child: Text('تأكيد أن المخزون لم يُخصم'),
                     ),
                   ],
+                ),
+              ),
+              if (_needsEvidence) ...<Widget>[
+                const SizedBox(height: 12),
+                InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'نوع الدليل (مطلوب)',
+                    border: OutlineInputBorder(),
+                  ),
+                  child: DropdownButton<String>(
+                    value: _evidenceType,
+                    isExpanded: true,
+                    underline: const SizedBox.shrink(),
+                    hint: const Text('اختر نوع الدليل'),
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() {
+                              _evidenceType = value;
+                              _error = null;
+                            }),
+                    items: const <DropdownMenuItem<String>>[
+                      DropdownMenuItem<String>(
+                        value: 'physical_count',
+                        child: Text('جرد فعلي موثّق'),
+                      ),
+                      DropdownMenuItem<String>(
+                        value: 'documented_review',
+                        child: Text('مراجعة موثقة'),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(

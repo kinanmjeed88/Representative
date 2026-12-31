@@ -21,30 +21,7 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - name: Run Flutter tests with diagnostics
-        shell: bash
-        run: |
-          set +e
-          flutter test --reporter json > "$RUNNER_TEMP/flutter-test.jsonl" 2>&1
-          status=$?
-          python3 - "$RUNNER_TEMP/flutter-test.jsonl" <<'PY'
-          import json
-          import sys
-          for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
-              try:
-                  event = json.loads(line)
-              except json.JSONDecodeError:
-                  if 'Error' in line or 'error:' in line:
-                      message = line.strip().replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-                      print(f'::error::{message}')
-                  continue
-              if event.get('type') != 'error':
-                  continue
-              test = str(event.get('test', 'unknown')).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-              error = str(event.get('error', 'unknown')).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-              print(f'::error title={test}::{error}')
-          PY
-          exit "$status"
+      - run: flutter test
       # Errors, warnings, and infos all fail the build. No ignores or flags hide them.
       - run: flutter analyze
       - uses: denoland/setup-deno@v2

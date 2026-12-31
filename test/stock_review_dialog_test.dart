@@ -57,8 +57,8 @@ void main() {
     expect(find.text('منتج مكرر — الكمية: 2'), findsOneWidget);
     expect(find.text('منتج مكرر — الكمية: 3'), findsOneWidget);
     expect(find.textContaining('لا يستطيع النظام الجزم'), findsOneWidget);
-    final decision = tester.widget<DropdownButtonFormField<String>>(
-      find.byType(DropdownButtonFormField<String>).first,
+    final decision = tester.widget<DropdownButton<String>>(
+      find.byType(DropdownButton<String>).first,
     );
     expect(decision.value, isNull);
     final confirm = tester.widget<FilledButton>(find.byType(FilledButton));
@@ -88,7 +88,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.tap(find.byType(DropdownButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('تأكيد أن المخزون مخصوم').last);
     await tester.pumpAndSettle();
@@ -99,7 +99,7 @@ void main() {
       isNull,
     );
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await tester.tap(find.byType(DropdownButton<String>).at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text('جرد فعلي موثّق').last);
     await tester.pumpAndSettle();
