@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../utils.dart';
+import '../app_state.dart' show errorText;
 
 typedef StockChoiceConfirm = Future<String?> Function(bool restoreStock);
 
