@@ -250,4 +250,3 @@ begin
   return p_order_id;
 end;
 $function$;
-
