@@ -66,7 +66,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       }
     }
     final reviewData = review;
-    if (!mounted || reviewData == null) return;
+    if (!mounted) return;
     final confirmed = await showStockReviewDialog(
       context,
       review: reviewData,

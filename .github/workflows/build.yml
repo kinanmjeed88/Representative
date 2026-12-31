@@ -23,22 +23,7 @@ jobs:
       - run: flutter pub get
       - run: flutter test
       # Errors, warnings, and infos all fail the build. No ignores or flags hide them.
-      - name: Run flutter analyze with diagnostics
-        run: |
-          set +e
-          flutter analyze > "$RUNNER_TEMP/flutter-analyze.log" 2>&1
-          status=$?
-          python3 - "$RUNNER_TEMP/flutter-analyze.log" <<'PY'
-          import sys
-          text = open(sys.argv[1], encoding="utf-8").read()
-          lines = [line for line in text.splitlines() if " • " in line]
-          if not lines:
-              lines = text.splitlines()
-          for line in lines:
-              escaped = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-              print("::error::" + escaped)
-          PY
-          exit "$status"
+      - run: flutter analyze
       - uses: denoland/setup-deno@v2
         with:
           deno-version: 2.9.10
