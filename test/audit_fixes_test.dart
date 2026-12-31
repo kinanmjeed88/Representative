@@ -145,8 +145,20 @@ void main() {
     });
 
     test('reactivating a cancelled invoice restores the statistics', () {
-      final counts = initialCounts();
-      final totals = initialTotals();
+      // A cancelled invoice is excluded from the server snapshot, so the
+      // cached periods start at zero before reactivation adds it back.
+      final counts = <String, int>{
+        'today': 0,
+        'week': 0,
+        'month': 0,
+        'year': 0,
+      };
+      final totals = <String, num>{
+        'today': 0,
+        'week': 0,
+        'month': 0,
+        'year': 0,
+      };
       final order = OrderRow(
         id: 'order-1',
         orderNumber: 1,
