@@ -21,7 +21,17 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter test
+      - name: Run flutter test
+        shell: bash
+        run: |
+          set +e
+          flutter test --reporter expanded > "$RUNNER_TEMP/flutter-test.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/flutter-test.log"
+          exit "$status"
+      - name: Annotate Flutter test failures
+        if: failure()
+        run: python3 .github/scripts/annotate_failure.py "$RUNNER_TEMP/flutter-test.log" "Flutter test"
       # Errors, warnings, and infos all fail the build. No ignores or flags hide them.
       - run: flutter analyze
       - uses: actions/setup-node@v4
@@ -129,7 +139,16 @@ jobs:
           KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
           KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
           KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
-        run: flutter build apk --release
+        shell: bash
+        run: |
+          set +e
+          flutter build apk --release > "$RUNNER_TEMP/flutter-android.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/flutter-android.log"
+          exit "$status"
+      - name: Annotate Android build failure
+        if: failure()
+        run: python3 .github/scripts/annotate_failure.py "$RUNNER_TEMP/flutter-android.log" "Android release build"
       - name: Remove release keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/representative-release.p12"
@@ -151,7 +170,16 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter build windows --release
+      - name: Build Windows release
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "flutter-windows.log"
+          & flutter build windows --release 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Annotate Windows build failure
+        if: failure()
+        shell: pwsh
+        run: python .github/scripts/annotate_failure.py "$env:RUNNER_TEMP/flutter-windows.log" "Windows release build"
       - name: Verify PDF fonts in the Windows release bundle
         shell: pwsh
         run: |
