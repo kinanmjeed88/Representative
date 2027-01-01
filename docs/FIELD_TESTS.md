@@ -4,7 +4,7 @@
 
 ## أ. ما يُختبر آلياً (CI أو stub محلي — ليس جهازاً فعلياً)
 
-الجدول يصف الاختبارات الموجودة؛ لا يعني إدراجها أن CI النهائية لـTask 2 قد اكتملت. اختبارات Edge Functions هنا تستخدم stub محلي ولا تثبت Auth/JWT أو بيانات الإنتاج.
+الجدول يصف الاختبارات الموجودة. نجحت jobs Analyze وPostgres وAndroid وWindows على النسخة `6a1cc97` (runs `53178499754` و`53178504485`)، لكن اختبارات Edge Functions هنا تستخدم stub محلي ولا تثبت Auth/JWT أو بيانات الإنتاج، ولا تختبر CI الأجهزة الفيزيائية.
 
 | المجال | الملف | الحالات المغطاة |
 |---|---|---|
@@ -18,7 +18,7 @@
 | binding العمليات | `supabase/tests/account_operation_idempotency_test.cjs` (6 فحوص) | قيود جدول account_operations وRLS في PGlite معزول؛ ليست اختبار Supabase حقيقي |
 | مراجعة `unknown` | `test/stock_review_dialog_test.dart` و`supabase/tests/invoice_stock_test.cjs` | عرض التفاصيل وعدم اليقين، الدليل والقرار، rollback ومنع التكرار ومعزل الفواتير؛ بلا تغيير مخزون حقيقي |
 | حوار حذف الفاتورة | `test/order_delete_dialog_test.dart` | لا اختيار افتراضي، اختيار الإرجاع/عدمه، التقدم، وإظهار الخطأ |
-| بناء | `.github/workflows/build.yml` | APK وWindows release، وفحص خطوط PDF في حزمة Windows؛ لا يثبت الطباعة أو الصوت على جهاز |
+| بناء | `.github/workflows/build.yml` | APK signed release مع `apksigner verify`، وWindows release مع فحص خطوط PDF؛ لا يثبت الطباعة أو الصوت على جهاز |
 
 **لا تغطي الاختبارات الآلية:** الصوت الفعلي، ظهور الإشعار على شاشة الجهاز، الطباعة إلى طابعة، سلوك الإشعارات عند إغلاق التطبيق، أو تفاعل الأذونات الحقيقي.
 

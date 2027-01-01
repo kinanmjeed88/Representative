@@ -64,8 +64,8 @@ flutter build windows --release
 |---|---|
 | migrations الأقدم في السجل التاريخي | لم يُعاد التحقق منها على المشروع البعيد في هذه الجولة |
 | `20261230223000_cancel_order_stock_and_edit_guard.sql` | **إشعار إهمال فقط — لا تُطبَّق** |
-| `20261230235900_invoice_stock_choice_and_state.sql` | مصدر محلي؛ حالة النشر البعيد غير مُتحقَّق منها هنا |
-| `20261230235901_unknown_stock_review.sql` | مصدر محلي؛ لا يُطبَّق دون موافقة صريحة وتحقيق لاحق |
+| `20261230235900_invoice_stock_choice_and_state.sql` | ظهر في سجل مشروع الاختبار تحت `20270101160516`؛ الإنتاج لم يُتحقّق منه ولم يطبّق في هذه الجولة |
+| `20261230235901_unknown_stock_review.sql` | ظهر في سجل مشروع الاختبار تحت `20270101160531`؛ غير مطبّق على الإنتاج ويحتاج موافقة صريحة وتحقيقاً لاحقاً |
 | `20261230240000_account_operation_idempotency.sql` | مصدر محلي؛ ظهر في سجل مشروع الاختبار تحت `20270101160236`، ولا يُطبَّق على الإنتاج في هذه المراجعة |
 
 لا تُعاد تشغيل Migrations المطبّقة ولا تُحذف بيانات تجارية لمعالجة الأخطاء. وجود معرّف في السجل البعيد لا يثبت مطابقة المحتوى، لذلك لا ندعّي مطابقة نصية غير مختبرة.
@@ -106,18 +106,19 @@ flutter build windows --release
 
 ### ما نُفّذ فعلياً
 
-- **التاريخ فقط:** تشغيل CI `53022102199` (push) و`53022107979` (pull request) على Commit `7836928`: نجحت jobs Analyze وPostgres وAndroid APK وWindows. Analyze نفّذ `flutter test` و`flutter analyze` واختبارات Deno، ونجح بناء Android Release وWindows Release. هذا التشغيل يسبق diff الحالي، لذا لا يُستخدم كدليل على CI النهائية له.
-- **الحالة المحلية الحالية (شجرة عمل غير committed، HEAD `2ecf144`):** `deno check` للدالتين نجح؛ `password_test.ts` نجح 5/5؛ `edge_password_smoke.mjs` نجح 13/13 ضد stub (بما فيه default secret/publishable، fallback legacy، رؤوس main-account-settings، ورفض secret-only بلا مفتاح مستخدم منخفض الصلاحيات)؛ و`account_manager_update_test.mjs` نجح **51 سيناريو** إضافة إلى فحص عدم ظهور كلمات المرور في السجلات (إجمالي 52 سطر `PASS`). نجح أيضاً `test:account-operations` (**6 فحوص PGlite**) لجدول `account_operations`؛ هذه نتائج معزولة وليست تطبيقاً على Supabase.
+- **CI للنسخة المدمجة `6a1cc97`:** نجح run `53178499754` (push) و`53178504485` (pull request) في jobs Analyze وPostgres وAndroid APK وWindows. Analyze نفّذ `flutter pub get` و`flutter test` و`flutter analyze` واختبارات Deno؛ Database نفّذ PGlite وPostgreSQL والتزامن وclaims؛ Android نفّذ signed release ثم `apksigner verify`؛ Windows نفّذ بناء release وفحص خطوط PDF. هذه نتائج CI للـdiff المدمج، وليست اختبار hosted Supabase.
+- **التحقق المحلي للمصدر المدمج:** `deno check` للدالتين نجح؛ `password_test.ts` نجح 5/5؛ `edge_password_smoke.mjs` نجح 13/13 ضد stub (بما فيه default secret/publishable، fallback legacy، رؤوس main-account-settings، ورفض secret-only بلا مفتاح مستخدم منخفض الصلاحيات)؛ و`account_manager_update_test.mjs` نجح **51 سيناريو** إضافة إلى فحص عدم ظهور كلمات المرور في السجلات (إجمالي 52 سطر `PASS`). نجح أيضاً `test:account-operations` (**6 فحوص PGlite**) لجدول `account_operations`؛ هذه نتائج معزولة وليست تطبيقاً على Supabase.
 - على PGlite نجحت سابقاً اختبارات `test:current-main-id` و`test:invoice-stock` (**43/43**). وفي جولة PostgreSQL 17.12 المعزولة الحالية نجح **13/13** لـclaims، و**6/6** لقيود idempotency، و**43/43** للمخزون، و**4/4** للتزامن، مع assertions لـ`current_main_id`؛ ونجح PostgREST المعزول السابق 6/6. replay يستبعد صراحة ملف المنع `20261230223000`. هذه قواعد disposable محلية وليست اتصالاً بمشروع Supabase أو دليلاً على نشرها.
-- أضيفت اختبارات `test/account_manager_response_test.dart` و`test/account_operation_test.dart` و`test/diagnostics_test.dart` و`test/app_state_mutation_regression_test.dart` و`test/app_state_connection_regression_test.dart` وحالات فشل حفظ الإشعارات وتزامنها إلى `flutter test`؛ **لم تُنفَّذ محلياً** لعدم توفر Flutter/Dart، وتحتاج Analyze في CI بعد نشر diff.
-- اختبارات `test/stock_review_dialog_test.dart` و`test/order_delete_dialog_test.dart` واختبارات الـresponse/operation جديدة في diff الحالي؛ لم تُنفَّذ محلياً لعدم توفر Flutter/Dart، ولا يوجد حالياً تشغيل CI يثبتها.
+- اختبارات Flutter الجديدة، ومنها `account_manager_response_test.dart` و`account_operation_test.dart` و`diagnostics_test.dart` و`stock_review_dialog_test.dart` و`order_delete_dialog_test.dart`، نُفّذت ونجحت في job Analyze على النسخة `6a1cc97`؛ لم تُنفَّذ محلياً لأن Flutter/Dart غير مكتملين في هذه البيئة.
+
+- **Artifacts المختبرة:** `android-apk` (`18416389490`) و`windows-build` (`18418095167`) من run `53178499754`، وكلاهما غير منتهي الصلاحية عند القراءة. يمكن تنزيلها من صفحة Actions؛ لم يُنزّل ملف الـblob إلى هذه البيئة.
 
 ### ما لا يثبته أي اختبار آلي في المستودع
 
 - `edge_password_smoke.mjs` و`account_manager_update_test.mjs` يعملان على stub محلي بمفاتيح وبيانات تجريبية؛ لا يثبتان JWT حقيقياً أو Auth حقيقياً أو سلوك المشروع البعيد. اختبارات Auth/الحسابات عبر حسابين حقيقيين تبقى مقيدة بموافقة صريحة ولم تُنفّذ.
 - PGlite وPostgreSQL المعزولان لا يثبتان تطبيق migration أو RLS على مشروع Supabase الفعلي. قراءة `list_migrations` قراءة-only ولا تعني تطبيق `20261230235901` أو `20261230240000` على الإنتاج. على مشروع الاختبار `hfqpmqvoowauesnwqgcn` فقط، أكدت القراءة **15 إدخالاً**، وخدمات Auth/DB/REST `ACTIVE_HEALTHY`، ووجود `account_operations`، و`main-account-settings` و`account-manager` `ACTIVE` v1؛ هذا لا يكمل مطابقة body الكاملة أو اختبارات Auth/Profiles/RLS.
 - الصوت والطباعة والإشعارات على جهاز فعلي غير مختبرة؛ إجراءاتها وحالاتها "لم يُنفَّذ" في `docs/FIELD_TESTS.md`.
-- نجاح بناء APK لا يثبت صحة السلوك. لم أتحقق تشفيرياً من شهادة APK لأن تنزيل ملف artifact من blob host تعذّر في هذه البيئة؛ بيانات artifact وحدها لا تكفي لذلك.
+- نجاح بناء APK لا يثبت صحة السلوك أو الطباعة على جهاز. نجح `apksigner verify` داخل CI على ملف APK قبل رفعه، لكن لم يُنزّل artifact إلى هذه البيئة لفحصه مرة أخرى محلياً.
 
 ## GitHub Actions
 
@@ -125,7 +126,7 @@ flutter build windows --release
 
 - Analyze: `flutter pub get`، `flutter test`، `flutter analyze` بدون أعلام تخفي الأخطاء، ثم `deno test --allow-read supabase/functions/_shared/password_test.ts`، و`edge_password_smoke.mjs`، و`account_manager_update_test.mjs`، و`deno check` لدوال Edge.
 - Database: اختبارات PGlite وPostgreSQL 17 disposable واختبارات التزامن، بدون الاتصال بمشروع Supabase.
-- Android: `flutter build apk --release` وارتفاع artifact باسم `android-apk`.
+- Android: `flutter build apk --release`، ثم `apksigner verify`، ورفع artifact باسم `android-apk`.
 - Windows على `windows-2022`: `flutter build windows --release` وارتفاع artifact باسم `windows-build`.
 
-بعد اكتمال المهمة تظهر artifacts في صفحة Actions. بناء Android Release مهيأ ليتطلب أسرار GitHub Actions الأربعة: `KEYSTORE_BASE64` (ملف `.p12` بصيغة base64 سطر واحد) و`KEYSTORE_STORE_PASSWORD` و`KEYSTORE_KEY_ALIAS` و`KEYSTORE_KEY_PASSWORD`؛ ويفشل إذا غابت بدلاً من السقوط تلقائياً إلى توقيع debug. يُفك ترميز الملف في `$RUNNER_TEMP` أثناء البناء فقط ثم يُحذف، ولا يُكتب أي سر في المستودع. نجاح بناء CI يثبت اكتمال الخطوة المهيأة، ولا ندعّي التحقق التشفيري من هوية الشهادة دون فحص ملف الـartifact.
+بعد اكتمال المهمة تظهر artifacts في صفحة Actions. بناء Android Release مهيأ ليتطلب أسرار GitHub Actions الأربعة: `KEYSTORE_BASE64` (ملف `.p12` بصيغة base64 سطر واحد) و`KEYSTORE_STORE_PASSWORD` و`KEYSTORE_KEY_ALIAS` و`KEYSTORE_KEY_PASSWORD`؛ ويفشل إذا غابت بدلاً من السقوط تلقائياً إلى توقيع debug. يُفك ترميز الملف في `$RUNNER_TEMP` أثناء البناء فقط ثم يُحذف، ولا يُكتب أي سر في المستودع. ينفّذ CI أيضاً `apksigner verify` على ملف APK قبل رفعه؛ هذا يثبت صحة التوقيع الرقمي للملف، ولا ندعّي هوية شهادة محددة دون فحص مستقل.

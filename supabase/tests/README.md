@@ -24,7 +24,8 @@ npm --prefix supabase/tests run test:invoice-stock
 ```
 
 The PGlite harness strips only the unavailable `pgcrypto` extension statement;
-it does not skip any migration or replace the stock functions under test.
+it does not skip any executable migration or replace the stock functions under
+test. The comments-only `20261230223000` deprecation notice is explicitly excluded.
 
 ## Real Postgres integration
 
@@ -123,5 +124,6 @@ concurrency checks, and the current-main assertions; a local PostgREST
 claim/RLS harness passed 6/6. The stock replay explicitly excludes the
 comments-only `20261230223000` deprecation notice. These are isolated test
 results, not hosted Supabase Auth/RLS/deployment verification. Flutter tests,
-APK and Windows builds, and CI for the uncommitted diff have not been verified
-here.
+APK and Windows builds passed in CI on commit `6a1cc97` (runs `53178499754`
+and `53178504485`); they were not run locally because the local Flutter/Dart
+toolchain is incomplete.

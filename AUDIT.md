@@ -89,9 +89,9 @@
   4. إلغاء المفتاح القديم فقط بعد نجاح الاختبار، وتوثيق الوقت.
   5. إن تعذّر أي اختبار، لا يُلغى المفتاح القديم.
 
-## فحص شجرة العمل الحالية — 2026-12-30
+## فحص شجرة العمل — نتيجة فحص سابقة (2026-12-30)
 
-- قائمة `git ls-files --others --exclude-standard` تحتوي حالياً **22 ملفاً غير متتبع**؛ راجعنا ملفات المصدر والاختبارات والمigrations ذات الصلة، ولا يوجد ملف temp داخل شجرة Git. هذه ليست دعوى بمراجعة كل سطر من كل ملف، بما فيه lockfile.
+- كانت قائمة `git ls-files --others --exclude-standard` في ذلك الفحص تحتوي **22 ملفاً غير متتبع**؛ راجعنا ملفات المصدر والاختبارات والمigrations ذات الصلة، ولا يوجد ملف temp داخل شجرة Git. هذه ليست دعوى بمراجعة كل سطر من كل ملف، بما فيه lockfile.
 - مسح redacted للمصدر والاختبارات لم يجد قيمة service-role أو مفتاحاً خاصاً. وجد مفتاح `sb_publishable` عميلٌ مقصود في `lib/config.dart`، وعناوين PostgreSQL تجريبية محلية، وكلمات مرور fixtures في الاختبارات فقط؛ لم تُعرض قيمها هنا.
 - ملفا نتائج اختبارين خارج المستودع (`/tmp/representative-invoice-stock-results.json` و`/tmp/representative-current-main-id-results.json`) فُحصا وأُزيلا بعد التحقق. هذا فحص لشجرة العمل الحالية، وليس شهادة شاملة عن تاريخ Git أو سجلات CI.
 
@@ -106,7 +106,7 @@
 
 ## Tests executed and results — الحالة الحالية
 
-### محلياً على شجرة العمل الحالية (غير committed؛ HEAD `2ecf144`)
+### التحقق المحلي للمصدر المدمج
 
 - `deno test --allow-read supabase/functions/_shared/password_test.ts` (Deno 2.9.10): **5/5 نجحت**.
 - `deno check` للدالتين `account-manager` و`main-account-settings`: **نجح**.
@@ -116,13 +116,13 @@
 - `test:account-operations`: **6 فحوص PGlite نجحت** لقيود جدول `account_operations` وRLS؛ لا تثبت تطبيق Migration أو RLS على Supabase الحقيقي.
 - `test:current-main-id` و`test:invoice-stock`: نجحا على PGlite؛ الأخير **43/43**، بما فيه fail-closed للبنود الناقصة/غير الصالحة، وفصل retry بين المراجعين، وRLS مع منح DML مؤقت في بيئة PGlite المعزولة.
 - على PostgreSQL 17.12 disposable محلي نجح في الجولة الحالية **13/13** لقيود claims، و**6/6** لقيود idempotency، و**43/43** للمخزون، و**4/4** للتزامن، مع assertions لـ`current_main_id`؛ ونجح PostgREST المعزول السابق **6/6** لclaim/RLS. replay يستبعد صراحة ملف المنع `20261230223000`. هذه بيئة محلية وليست Supabase hosted.
-- اختبارات Dart/Flutter الجديدة لم تُنفَّذ محلياً لأن Flutter/Dart غير متوفرين؛ ولا يوجد current-diff CI حتى الآن. لم تُنفَّذ APK أو Windows أو Gradle هنا.
+- اختبارات Dart/Flutter الجديدة نُفّذت ونجحت في CI على النسخة `6a1cc97`؛ لم تُنفَّذ محلياً لأن Flutter/Dart غير مكتملين في هذه البيئة.
 
-### CI مكتملة على Commit `7836928`
+### CI مكتملة على Commit `6a1cc97`
 
-- runs `53022102199` (push) و`53022107979` (pull request): نجحت jobs Analyze وPostgres وAndroid APK وWindows.
-- Analyze نفّذ `flutter test` و`flutter analyze` واختبارات Deno. هذا التشغيل يسبق diff الحالي ولا يثبت CI النهائية له.
-- بيانات artifacts المتاحة لذلك التشغيل: `android-apk` و`windows-build`؛ لم يُنزّل ملف الـblob للتحقق من توقيع APK.
+- runs `53178499754` (push) و`53178504485` (pull request): نجحت jobs Analyze وPostgres وAndroid APK وWindows.
+- Analyze نفّذ `flutter pub get` و`flutter test` و`flutter analyze` واختبارات Deno؛ Database نفّذ PGlite وPostgreSQL والتزامن وclaims.
+- Android نفّذ signed release ثم `apksigner verify` ورفع `android-apk` (`18416389490`)؛ Windows نفّذ build وفحص خطوط PDF ورفع `windows-build` (`18418095167`). لم يُنزّل ملف الـblob إلى هذه البيئة.
 
 النتائج الأقدم مثل commit `ba89318` وrun `52817024317` ومعرّفات فرع `arena/5f098bd7-representative` تاريخية وليست دليل CI النهائي لهذا الفرع.
 
@@ -134,7 +134,7 @@
 | `test/invoice_actions_test.dart` (6) | طباعة ناجحة، إلغاء الحوار لا يُعد خطأ، تصدير ناجح باسم `invoice_N.pdf`، بدون اتصال (الأصناف غير محمّلة) يوقف الإجراء قبل فتح أي حوار، غياب خدمة الطباعة، فشل نافذة المشاركة |
 | `test/notification_delivery_test.dart` (17) | إشعار ناجح مع ID ثابت، منع التكرار، عدم إعادة التشغيل بعد إعادة فتح التطبيق، فشل التهيئة بدون اتصال، عدم حفظ فشل التهيئة، إعادة المحاولة بعد فشل العرض، فشل حفظ سجل IDs، استثناء التهيئة، رفض الإشعارات على Android ثم قبولها لاحقاً، رفض الإذن عند تسجيل الدخول، عدم تشغيل فحص Android على Windows، والتزامن وفشل التخزين |
 | `test/account_manager_response_test.dart` (6) | قبول envelope `ok:true` مع `verified:true` وoperationId المطابق، رفض HTTP/error/verified/mismatch envelope، والاحتفاظ برموز الاستعادة دون تسريب تفاصيل upstream |
-| `test/account_operation_test.dart` (3) | توليد UUID، reuse operation ID بعد إعادة تحميل الذاكرة، رفض التخزين التالف/المتعارض، وعدم حفظ بيانات حساسة؛ لم تُنفّذ محلياً لعدم Flutter/Dart |
+| `test/account_operation_test.dart` (3) | توليد UUID، reuse operation ID بعد إعادة تحميل الذاكرة، رفض التخزين التالف/المتعارض، وعدم حفظ بيانات حساسة؛ نجح في Analyze |
 | `test/diagnostics_test.dart` (2) | السجل يحتوي العملية ونوع الخطأ فقط ولا يحتوي نص الخطأ أو البيانات الحساسة، وفشل sink لا يوقف التطبيق |
 | `test/app_state_mutation_regression_test.dart` (3) | فشل الكتابة/التحديث واستمرارية النتيجة بعد فشل callback التشخيصي |
 | `test/app_state_connection_regression_test.dart` (2) | فشل قراءة الملف يبقي الجلسة، وفشل signOut يظهر مع حالة retry خاصة |
@@ -156,7 +156,7 @@
 - **منطق الطباعة كان داخل الشاشة ولا يُختبر:** استُخرج إلى `runInvoicePdfAction` بحقن دوال الطباعة والمشاركة، والشاشة تمرّر الاستدعاءات الحقيقية.
 - **أخطاء الثانوية كانت تُبلع:** أضيفت تصنيفات ثابتة بدون نص الأخطاء، وتحذير واضح لفشل signOut، ومعالجة فشل حفظ IDs قبل ادعاء عرض الإشعار؛ `removeChannel` غير المتزامن أصبح داخل `try/catch` صحيح.
 
-فجوة معروفة في الاختبارات الآلية: اختبارات `AppState._showNativeNotification` و`NotificationService` لم تُنفَّذ محلياً لعدم توفر Flutter/Dart، والتحقق الكامل من إعادة المحاولة مع Supabase الحقيقي ما زال ناقصاً. اختبارات `account-manager` الحالية أيضاً ضد stub ولا تُستبدل به اختبارات JWT/Auth الحقيقي.
+فجوة معروفة: اختبارات `AppState._showNativeNotification` و`NotificationService` نجحت في Analyze على `6a1cc97`، لكن التحقق الكامل من إعادة المحاولة مع Supabase الحقيقي ما زال ناقصاً. اختبارات `account-manager` الحالية ضد stub ولا تُستبدل به اختبارات JWT/Auth hosted.
 
 ## مراجعة المخزون `unknown` — نطاق المصدر والنشر
 
@@ -203,4 +203,4 @@
 
 ## ملاحظة النشر
 
-بناء Android Release في `android/app/build.gradle` و`.github/workflows/build.yml` مهيأ للتوقيع بمفاتيح release عبر أسرار GitHub ويفشل إذا غابت، وليس له سلوك افتراضي صريح لإنتاج APK موقّع بـdebug. لم أتحقق تشفيرياً من شهادة artifact لأن تنزيل blob تعذّر؛ لذلك لا ندعّي هوية شهادة محددة. لا تُنشر أية مفاتيح خادم مع التطبيق.
+بناء Android Release في `android/app/build.gradle` و`.github/workflows/build.yml` مهيأ للتوقيع بمفاتيح release عبر أسرار GitHub ويفشل إذا غابت، وليس له سلوك افتراضي لإنتاج APK موقّع بـdebug. نجح `apksigner verify` داخل CI على `6a1cc97` قبل رفع الـAPK؛ لم ندعِّ هوية شهادة محددة دون فحص مستقل. لا تُنشر أية مفاتيح خادم مع التطبيق.
