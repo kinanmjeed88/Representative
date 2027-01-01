@@ -46,8 +46,8 @@ class _QuickAddFloatingButtonState extends State<QuickAddFloatingButton> {
         child: InkWell(
           onTap: () => _select(action),
           borderRadius: radius,
-          splashColor: scheme.primary.withOpacity(0.24),
-          highlightColor: scheme.primary.withOpacity(0.10),
+          splashColor: scheme.primary.withAlpha(61),
+          highlightColor: scheme.primary.withAlpha(26),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             child: Text(
@@ -70,8 +70,8 @@ class _QuickAddFloatingButtonState extends State<QuickAddFloatingButton> {
     return Container(
       key: const ValueKey<String>('quick-add-container'),
       decoration: BoxDecoration(
-        color: _open ? scheme.surface : scheme.primary.withOpacity(0.16),
-        border: Border.all(color: scheme.primary.withOpacity(0.22)),
+        color: _open ? scheme.surface : scheme.primary.withAlpha(41),
+        border: Border.all(color: scheme.primary.withAlpha(56)),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Padding(

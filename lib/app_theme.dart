@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'diagnostics.dart';
 import 'widgets.dart';
 
 /// Persists the selected appearance without coupling it to a user account.
@@ -33,7 +34,8 @@ class AppThemeController extends ChangeNotifier {
       final preferences = await SharedPreferences.getInstance();
       final saved = preferences.getString(_modeKey);
       _mode = ThemeMode.values.asNameMap()[saved] ?? ThemeMode.system;
-    } catch (_) {
+    } catch (e) {
+      logAppError('theme.preferences-load', e);
       // A preference failure must not prevent the app from opening.
       _mode = ThemeMode.system;
     } finally {
@@ -48,7 +50,8 @@ class AppThemeController extends ChangeNotifier {
     try {
       final preferences = await SharedPreferences.getInstance();
       await preferences.setString(_modeKey, mode.name);
-    } catch (_) {
+    } catch (e) {
+      logAppError('theme.preferences-save', e);
       // Keep the in-memory choice even if storage is unavailable.
     }
   }

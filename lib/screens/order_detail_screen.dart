@@ -7,12 +7,15 @@ import 'package:printing/printing.dart';
 import '../app_navigation.dart';
 import '../app_state.dart';
 import '../config.dart';
+import '../diagnostics.dart';
 import '../invoice_actions.dart';
 import '../invoice_pdf.dart';
 import '../models.dart';
 import '../utils.dart';
 import '../widgets.dart';
 import 'new_order_screen.dart';
+import 'order_delete_dialog.dart';
+import 'stock_review_dialog.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({super.key, required this.order});
@@ -27,11 +30,65 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   bool _loading = true;
   bool _pdfBusy = false;
   String? _loadError;
+  OrderStockReview? _stockReview;
+  String? _stockReviewError;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadStockReview();
+  }
+
+  Future<void> _loadStockReview() async {
+    final app = AppState.instance;
+    // The RPC returns customer and item details. Follow the same order-read
+    // permissions as the orders RLS policy; stats-only access is not enough.
+    if (!app.canAccessOrders) {
+      return;
+    }
+    setState(() => _stockReviewError = null);
+    try {
+      final review = await app.orderStockReview(widget.order.id);
+      if (mounted) setState(() => _stockReview = review);
+    } catch (e) {
+      logAppError('order.detail', e);
+      if (mounted) setState(() => _stockReviewError = errorText(e));
+    }
+  }
+
+  Future<void> _openStockReview() async {
+    var review = _stockReview;
+    if (review == null) {
+      try {
+        review = await AppState.instance.orderStockReview(widget.order.id);
+      } catch (e) {
+        logAppError('order.detail', e);
+        if (mounted) {
+          setState(() => _stockReviewError = errorText(e));
+        }
+        return;
+      }
+    }
+    final reviewData = review;
+    if (!mounted) return;
+    final confirmed = await showStockReviewDialog(
+      context,
+      review: reviewData,
+      canReconcile: AppState.instance.isMain,
+      onConfirm: (decision, {evidenceType, evidenceRef, note}) =>
+          AppState.instance.reviewOrderStock(
+        reviewData.orderId,
+        decision: decision,
+        evidenceType: evidenceType,
+        evidenceRef: evidenceRef,
+        note: note,
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _loadStockReview();
+      await _load();
+    }
   }
 
   Future<void> _load() async {
@@ -44,6 +101,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         });
       }
     } catch (e) {
+      logAppError('order.detail', e);
       if (mounted) setState(() => _loadError = errorText(e));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -96,37 +154,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Future<void> _delete(OrderRow order) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('حذف الفاتورة #${order.orderNumber}'),
-        content: const Text(
-          'سيتم حذف الفاتورة وموادها نهائياً وإعادة الكميات إلى المخزون. '
-          'لا يمكن التراجع عن هذا الإجراء.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('حذف الفاتورة'),
-          ),
-        ],
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final confirmed = await showOrderDeleteDialog(
+      context,
+      orderNumber: order.orderNumber,
+      onConfirm: (restoreStock) => AppState.instance.deleteOrder(
+        order.id,
+        restoreStock: restoreStock,
       ),
     );
     if (confirmed != true || !mounted) return;
-    final error = await AppState.instance.deleteOrder(order.id);
-    if (!mounted) return;
-    if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
-      );
-      return;
-    }
-    if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+    messenger.showSnackBar(
+      const SnackBar(content: Text('تم حذف الفاتورة بنجاح')),
+    );
+    if (navigator.canPop()) navigator.pop();
   }
 
   Future<void> _runPdfAction(OrderRow order, bool print) async {
@@ -201,7 +243,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 }
               },
               itemBuilder: (_) => <PopupMenuEntry<String>>[
-                if (app.can(kPermEditOrders))
+                if (app.can(kPermEditOrders) && o.status != 'cancelled')
                   const PopupMenuItem<String>(
                     value: 'edit',
                     child: ListTile(
@@ -223,7 +265,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             PopupMenuButton<String>(
               tooltip: 'تغيير الحالة',
               initialValue: o.status,
-              onSelected: (s) => app.setOrderStatus(o.id, s),
+              onSelected: (s) async {
+                final messenger = ScaffoldMessenger.of(context);
+                final error = await app.setOrderStatus(o.id, s);
+                if (error != null && mounted) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(error)),
+                  );
+                }
+              },
               itemBuilder: (ctx) => <PopupMenuEntry<String>>[
                 const PopupMenuItem<String>(value: 'pending', child: Text('قيد الانتظار')),
                 const PopupMenuItem<String>(value: 'confirmed', child: Text('مؤكد')),
@@ -266,6 +316,39 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             if (_pdfBusy) ...<Widget>[
               const SizedBox(height: 8),
               const LinearProgressIndicator(),
+            ],
+            if (_stockReview?.isUnknown == true) ...<Widget>[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Text(
+                      'حالة مخزون هذه الفاتورة unknown؛ لا يمكن الجزم بخصم المواد أو إرجاعها.',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _openStockReview,
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: const Text('مراجعة المخزون وتسوية موثقة'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (_stockReviewError != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text('تعذّر تحميل مراجعة المخزون: $_stockReviewError'),
+              TextButton(
+                onPressed: _loadStockReview,
+                child: const Text('إعادة المحاولة'),
+              ),
             ],
             if (_loadError != null) ...<Widget>[
               const SizedBox(height: 8),

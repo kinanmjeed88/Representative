@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:representative/notification_service.dart';
@@ -10,6 +12,7 @@ class FakeBackend implements NativeNotificationBackend {
   bool permissionGranted = true;
   bool androidEnabled = true;
   Object? showError;
+  Completer<void>? showGate;
 
   int initializeCalls = 0;
   int permissionRequests = 0;
@@ -43,6 +46,7 @@ class FakeBackend implements NativeNotificationBackend {
     NotificationDetails details,
   ) async {
     if (showError != null) throw showError!;
+    if (showGate != null) await showGate!.future;
     shown.add((id, title, body));
   }
 }
@@ -139,6 +143,71 @@ void main() {
       backend.showError = null;
       expect(await send('n-1'), NotificationOutcome.shown);
       expect(backend.shown, hasLength(1));
+    });
+
+    test('a history write failure does not show or permanently claim an ID',
+        () async {
+      NotificationService.debugUseHistoryWriter(
+        (_) async => throw StateError('storage unavailable'),
+      );
+      expect(await send('n-1'), NotificationOutcome.failed);
+      expect(backend.shown, isEmpty);
+
+      NotificationService.debugUseHistoryWriter(null);
+      expect(await send('n-1'), NotificationOutcome.shown);
+      expect(backend.shown, hasLength(1));
+    });
+
+    test('a failed release is retryable after storage recovers', () async {
+      var writes = 0;
+      NotificationService.debugUseHistoryWriter((_) async {
+        writes++;
+        if (writes == 2) throw StateError('release write unavailable');
+      });
+      backend.showError = StateError('native failure');
+
+      expect(await send('n-1'), NotificationOutcome.failed);
+      expect(writes, 2);
+      expect(backend.shown, isEmpty);
+
+      backend.showError = null;
+      NotificationService.debugUseHistoryWriter(null);
+      expect(await send('n-1'), NotificationOutcome.shown);
+      expect(backend.shown, hasLength(1));
+    });
+
+    test('concurrent requests for one ID produce only one native show',
+        () async {
+      final gate = Completer<void>();
+      backend.showGate = gate;
+      final first = send('n-1');
+      final second = send('n-1');
+      await Future<void>.delayed(Duration.zero);
+      expect(backend.shown, isEmpty);
+
+      gate.complete();
+      final outcomes = await Future.wait(<Future<NotificationOutcome>>[
+        first,
+        second,
+      ]);
+      expect(outcomes, contains(NotificationOutcome.shown));
+      expect(outcomes, contains(NotificationOutcome.alreadyShown));
+      expect(backend.shown, hasLength(1));
+    });
+
+    test('concurrent distinct IDs retain both persisted history entries',
+        () async {
+      final outcomes = await Future.wait(<Future<NotificationOutcome>>[
+        send('n-1'),
+        send('n-2'),
+      ]);
+      expect(outcomes, everyElement(equals(NotificationOutcome.shown)));
+      expect(backend.shown, hasLength(2));
+
+      restartApp(android: true);
+      expect(await send('n-1'), NotificationOutcome.alreadyShown);
+      expect(await send('n-2'), NotificationOutcome.alreadyShown);
+      expect(backend.shown, hasLength(2));
     });
   });
 

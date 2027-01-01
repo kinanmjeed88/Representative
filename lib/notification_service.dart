@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'diagnostics.dart';
 
 /// Result of asking the OS to show one notification.
 enum NotificationOutcome {
@@ -15,6 +19,8 @@ enum NotificationOutcome {
   /// disabled or permission not granted on Android, or the plugin threw.
   failed,
 }
+
+enum _ClaimResult { claimed, alreadyShown, failed }
 
 /// Thin seam over the native plugin so the delivery rules can be tested.
 abstract class NativeNotificationBackend {
@@ -79,8 +85,10 @@ class NotificationService {
   static bool? _androidOverride;
   static Future<bool>? _initialization;
   static final Set<String> _shownIds = <String>{};
-  static Future<void>? _historyLoad;
+  static Future<bool>? _historyLoad;
   static SharedPreferences? _preferences;
+  static Future<void> Function(List<String> ids)? _historyWriterOverride;
+  static Future<void> _operationQueue = Future<void>.value();
 
   static const String _channelId = 'store-notifications';
   static const String _channelName = 'إشعارات المتجر';
@@ -116,7 +124,8 @@ class NotificationService {
           ),
         ),
       );
-    } catch (_) {
+    } catch (e) {
+      logAppError('notifications.initialize', e);
       // A notification failure must not prevent the store from being used.
       return false;
     }
@@ -131,55 +140,130 @@ class NotificationService {
     try {
       await _backend.requestAndroidPermission();
       return await _backend.areAndroidNotificationsEnabled();
-    } catch (_) {
+    } catch (e) {
+      logAppError('notifications.permission', e);
       return false;
     }
   }
 
-  static Future<void> _readShownHistory() async {
+  static Future<bool> _readShownHistory() async {
     try {
-      _preferences = await SharedPreferences.getInstance();
-      _shownIds.addAll(_preferences!.getStringList(_shownIdsKey) ?? <String>[]);
-    } catch (_) {
-      // The in-memory set still prevents duplicates during this process.
+      final preferences = await SharedPreferences.getInstance();
+      _preferences = preferences;
+      _shownIds.addAll(preferences.getStringList(_shownIdsKey) ?? <String>[]);
+      return true;
+    } catch (e) {
+      logAppError('notifications.history-load', e);
+      return false;
     }
   }
 
-  static Future<void> _loadShownHistory() {
-    return _historyLoad ??= _readShownHistory();
+  static Future<bool> _loadShownHistory() async {
+    final pending = _historyLoad;
+    if (pending != null) return pending;
+    final future = _readShownHistory();
+    _historyLoad = future;
+    final loaded = await future;
+    // A failed read is not a permanent empty history. Let the next attempt
+    // reload it instead of potentially replaying an already-shown alert.
+    if (!loaded && identical(_historyLoad, future)) _historyLoad = null;
+    return loaded;
   }
 
-  static Future<void> _saveShownHistory() async {
+  static Future<bool> _saveShownHistory([List<String>? ids]) async {
+    final snapshot = List<String>.from(ids ?? _shownIds);
     try {
-      _preferences ??= await SharedPreferences.getInstance();
-      await _preferences!.setStringList(_shownIdsKey, _shownIds.toList());
-    } catch (_) {}
+      if (_historyWriterOverride != null) {
+        await _historyWriterOverride!(snapshot);
+      } else {
+        _preferences ??= await SharedPreferences.getInstance();
+        final saved = await _preferences!.setStringList(
+          _shownIdsKey,
+          snapshot,
+        );
+        if (!saved) {
+          logAppError(
+            'notifications.history-save',
+            StateError('SharedPreferences rejected the write'),
+          );
+          return false;
+        }
+      }
+      return true;
+    } catch (e) {
+      logAppError('notifications.history-save', e);
+      return false;
+    }
   }
 
-  static Future<bool> _claimShown(String id) async {
-    await _loadShownHistory();
-    if (!_shownIds.add(id)) return false;
-    await _saveShownHistory();
-    return true;
+  static Future<_ClaimResult> _claimShown(String id) async {
+    if (!await _loadShownHistory()) return _ClaimResult.failed;
+    if (!_shownIds.add(id)) return _ClaimResult.alreadyShown;
+    if (!await _saveShownHistory(_shownIds.toList())) {
+      // Do not claim that a notification was delivered when its ID could not
+      // be persisted. Releasing the in-memory claim permits a safe retry.
+      _shownIds.remove(id);
+      return _ClaimResult.failed;
+    }
+    return _ClaimResult.claimed;
   }
 
-  static Future<void> _releaseShown(String id) async {
+  static Future<bool> _releaseShown(String id) async {
     _shownIds.remove(id);
-    await _saveShownHistory();
+    // If this write fails, the in-memory ID remains released so the next
+    // refresh can retry. A later successful history write also heals the
+    // persisted list; no failure is silently reported as a successful release.
+    return _saveShownHistory(_shownIds.toList());
+  }
+
+  static Future<T> _enqueue<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _operationQueue = _operationQueue.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (e, stack) {
+        completer.completeError(e, stack);
+      }
+    });
+    return completer.future;
   }
 
   static Future<NotificationOutcome> show({
     required String notificationId,
     required String title,
     required String body,
+  }) {
+    // Serialize claims, native calls, and history writes. Two refreshes for the
+    // same ID therefore cannot both pass the de-duplication check.
+    return _enqueue(
+      () => _showSerialized(
+        notificationId: notificationId,
+        title: title,
+        body: body,
+      ),
+    );
+  }
+
+  static Future<NotificationOutcome> _showSerialized({
+    required String notificationId,
+    required String title,
+    required String body,
   }) async {
     if (kIsWeb || !await initialize()) return NotificationOutcome.failed;
-    if (!await _claimShown(notificationId)) {
+    final claim = await _claimShown(notificationId);
+    if (claim == _ClaimResult.alreadyShown) {
       return NotificationOutcome.alreadyShown;
     }
+    if (claim == _ClaimResult.failed) return NotificationOutcome.failed;
     try {
       if (_isAndroid && !await _backend.areAndroidNotificationsEnabled()) {
-        throw StateError('notifications are not permitted');
+        if (!await _releaseShown(notificationId)) {
+          logAppError(
+            'notifications.history-release',
+            StateError('could not persist notification release'),
+          );
+        }
+        return NotificationOutcome.failed;
       }
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
@@ -201,8 +285,14 @@ class NotificationService {
       );
       await _backend.show(idFor(notificationId), title, body, details);
       return NotificationOutcome.shown;
-    } catch (_) {
-      await _releaseShown(notificationId);
+    } catch (e) {
+      logAppError('notifications.show', e);
+      if (!await _releaseShown(notificationId)) {
+        logAppError(
+          'notifications.history-release',
+          StateError('could not persist notification release'),
+        );
+      }
       return NotificationOutcome.failed;
     }
   }
@@ -214,6 +304,15 @@ class NotificationService {
       hash = ((hash ^ unit) * 16777619) & 0xffffffff;
     }
     return (hash & 0x7ffffffe) + 1;
+  }
+
+  /// Test-only: replace history persistence to exercise storage failures.
+  @visibleForTesting
+  static void debugUseHistoryWriter(
+    Future<void> Function(List<String> ids)? writer,
+  ) {
+    _historyWriterOverride = writer;
+    _historyLoad = null;
   }
 
   /// Test-only: replace the native backend and platform decision.
@@ -235,5 +334,6 @@ class NotificationService {
     _shownIds.clear();
     _historyLoad = null;
     _preferences = null;
+    _historyWriterOverride = null;
   }
 }

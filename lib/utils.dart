@@ -16,7 +16,11 @@ String fmtDateTime(DateTime? d) {
   return '${_date.format(d)} ${_time.format(d)}';
 }
 
-String normalize(String s) => s.trim().toLowerCase();
+/// Shared Arabic-aware key for every search box in the app.
+///
+/// Delegates to [customerNameKey] so alef/hamza variants, tatweel, diacritics,
+/// case and repeated whitespace never hide a match.
+String normalize(String s) => customerNameKey(s);
 
 final RegExp _customerWhitespace = RegExp(r'\s+');
 final RegExp _customerArabicMarks =
@@ -108,12 +112,54 @@ String statusLabel(String status) {
 
 String roleLabel(String role) => role == 'main' ? 'الحساب الرئيسي' : 'حساب ثانوي';
 
-/// Confirmed invoices and invoices older than 24 hours use a muted number.
-/// Pending invoices younger than 24 hours keep their green "new" treatment.
+/// Every non-pending invoice, and pending invoices older than 24 hours,
+/// use a muted number. Only fresh pending invoices keep the green "new" look.
 bool isOrderNumberMuted(OrderRow order, {DateTime? now}) {
-  if (order.status == 'confirmed') return true;
+  if (order.status != 'pending') return true;
   final created = order.createdAt;
   if (created == null) return false;
   final current = now ?? DateTime.now();
-  return created.isBefore(current.subtract(const Duration(hours: 24)));
+  return !created.isAfter(current.subtract(const Duration(hours: 24)));
+}
+
+/// Sum of a customer's invoices that count toward revenue.
+///
+/// Matches `get_order_stats`, which excludes cancelled invoices.
+num activeCustomerTotal(Iterable<OrderRow> orders) => orders
+    .where((order) => order.status != 'cancelled')
+    .fold<num>(0, (sum, order) => sum + order.total);
+
+/// Keeps locally cached statistics consistent when an invoice is cancelled or
+/// reactivated, so a stopped Realtime connection cannot leave stale totals
+/// until the next 30-second polling refresh.
+void applyOrderStatusToStats(
+  Map<String, int> counts,
+  Map<String, num> totals,
+  OrderRow order,
+  String newStatus, {
+  DateTime? now,
+}) {
+  if (!counts.containsKey('today')) return;
+  final wasActive = order.status != 'cancelled';
+  final isActive = newStatus != 'cancelled';
+  if (wasActive == isActive) return;
+  final created = order.createdAt;
+  if (created == null) return;
+  final current = now ?? DateTime.now();
+  final delta = isActive ? 1 : -1;
+  final periods = <String, DateTime>{
+    'today': startOfDay(current),
+    'week': startOfWeek(current),
+    'month': startOfMonth(current),
+    'year': startOfYear(current),
+  };
+  for (final entry in periods.entries) {
+    if (counts.containsKey(entry.key) && !created.isBefore(entry.value)) {
+      final nextCount = (counts[entry.key] ?? 0) + delta;
+      counts[entry.key] = nextCount < 0 ? 0 : nextCount;
+      final nextTotal =
+          (totals[entry.key] ?? 0) + (isActive ? order.total : -order.total);
+      totals[entry.key] = nextTotal < 0 ? 0 : nextTotal;
+    }
+  }
 }

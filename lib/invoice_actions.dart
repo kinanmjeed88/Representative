@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 
 import 'app_state.dart' show errorText;
+import 'diagnostics.dart';
 
 /// Builds the printable page for the print dialog. Matches the page format
 /// used by the layout callback so the preview and the printed page agree.
@@ -48,6 +49,7 @@ Future<String?> runInvoicePdfAction({
     }
     return null;
   } catch (e) {
+    logAppError('invoice.pdf', e);
     return 'تعذّر تجهيز PDF: ${errorText(e)}';
   }
 }

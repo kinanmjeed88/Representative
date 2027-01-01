@@ -4,6 +4,7 @@ import '../app_navigation.dart';
 import '../app_state.dart';
 import '../app_theme.dart';
 import '../config.dart';
+import '../diagnostics.dart';
 import '../models.dart';
 import '../navigation.dart';
 import '../quick_actions.dart';
@@ -18,10 +19,16 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  @override
-  void initState() {
-    super.initState();
-    AppState.instance.refreshAll();
+  bool _topItemsOpen = false;
+
+  Future<void> _refresh() async {
+    try {
+      await AppState.instance.refreshAll();
+    } catch (e) {
+      // RefreshIndicator must complete even if an unexpected refresh path
+      // throws; AppState still retains its own user-facing error where possible.
+      logAppError('home.refresh', e);
+    }
   }
 
   void _openQuickAction(QuickAddAction action) {
@@ -105,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     )
                   : null,
           body: RefreshIndicator(
-            onRefresh: app.refreshAll,
+            onRefresh: _refresh,
             child: ListView(
               padding: const EdgeInsets.all(12),
               children: <Widget>[
@@ -164,6 +171,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 6),
+                  _TopItemsSection(
+                    items: app.topItems,
+                    expanded: _topItemsOpen,
+                    onToggle: () =>
+                        setState(() => _topItemsOpen = !_topItemsOpen),
+                  ),
                 ],
 
                 // ---------- أحدث الفواتير ----------
@@ -198,6 +212,59 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Collapsed by default so the home screen stays compact; tapping reveals the
+/// `get_top_items` snapshot loaded alongside the other statistics.
+class _TopItemsSection extends StatelessWidget {
+  const _TopItemsSection({
+    required this.items,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final List<TopItem> items;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 0,
+      color: scheme.surfaceContainerHighest,
+      child: Column(
+        children: <Widget>[
+          ListTile(
+            dense: true,
+            leading: Icon(Icons.trending_up, color: scheme.primary),
+            title: const Text('المواد الأكثر طلباً'),
+            trailing: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+            onTap: onToggle,
+          ),
+          if (expanded) ...<Widget>[
+            const Divider(height: 1),
+            if (items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('لا توجد مواد مباعة بعد'),
+              )
+            else
+              for (var i = 0; i < items.length; i++)
+                ListTile(
+                  dense: true,
+                  leading: CircleAvatar(
+                    radius: 14,
+                    child: Text('${i + 1}'),
+                  ),
+                  title: Text(items[i].name),
+                  trailing: Text('× ${items[i].quantity}'),
+                ),
+          ],
+        ],
+      ),
     );
   }
 }

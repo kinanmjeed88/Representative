@@ -14,7 +14,9 @@ dependencies:
   cupertino_icons: ^1.0.8
   # Keep the version aligned with main.dart's anonKey/FlutterAuthClientOptions API.
   supabase_flutter: 2.8.0
-  intl: 0.19.0
+  # Flutter 3.24.5 pins 0.19.0 via flutter_localizations; newer Flutter SDKs
+  # require ^0.20.3. Allow both so `flutter pub get` works across toolchains.
+  intl: '>=0.19.0 <0.21.0'
   # Versions compatible with Flutter 3.24.5 (Dart 3.5).
   printing: 5.14.3
   pdf: 3.11.3

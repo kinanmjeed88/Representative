@@ -1,9 +1,14 @@
 {
   "private": true,
   "scripts": {
-    "test:current-main-id": "node current_main_id_rls_test.cjs"
+    "test:current-main-id": "node current_main_id_rls_test.cjs",
+    "test:account-operations": "node account_operation_idempotency_test.cjs",
+    "test:account-operation-claims": "node account_operation_claim_test.cjs",
+    "test:invoice-stock": "node invoice_stock_test.cjs",
+    "test:invoice-stock-concurrency": "node invoice_stock_concurrency_test.cjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.4"
+    "@electric-sql/pglite": "0.6.4",
+    "pg": "8.13.1"
   }
 }

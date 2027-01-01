@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'account_manager_response.dart';
+import 'account_operation.dart';
 import 'config.dart';
+import 'diagnostics.dart';
 import 'models.dart';
 import 'notification_service.dart';
 import 'password_policy.dart';
@@ -75,14 +78,17 @@ Future<String?> runStoreMutation({
   try {
     await mutation();
   } catch (e) {
+    logAppError('store.mutation', e);
     return errorText(e);
   }
   try {
     await refresh();
   } catch (e) {
+    logAppError('store.refresh', e);
     try {
       onRefreshError?.call(e);
-    } catch (_) {
+    } catch (e) {
+      logAppError('store.refresh-callback', e);
       // A diagnostic callback must not change the committed result.
     }
   }
@@ -129,11 +135,15 @@ class AppState extends ChangeNotifier {
   bool bootstrapped = false;
   bool busy = false;
   String? error;
+  bool _signOutFailed = false;
+
+  bool get canRetrySignOut => _signOutFailed;
 
   List<Profile> subAccounts = <Profile>[];
   List<Product> products = <Product>[];
   List<Customer> customers = <Customer>[];
   List<OrderRow> orders = <OrderRow>[];
+  List<TopItem> topItems = <TopItem>[];
   List<AppNotification> notifications = <AppNotification>[];
 
   final Map<String, int> _statCounts = <String, int>{
@@ -224,6 +234,7 @@ class AppState extends ChangeNotifier {
         }
       }
     } catch (e) {
+      logAppError('auth.bootstrap', e);
       if (_authGuard.isCurrent(revision)) error = errorText(e);
     } finally {
       bootstrapped = true;
@@ -293,7 +304,8 @@ class AppState extends ChangeNotifier {
         if (exists) {
           return 'يوجد حساب رئيسي بالفعل. إنشاء حساب رئيسي جديد مقفل؛ يمكن إضافة حساب ثانوي من الحساب الرئيسي.';
         }
-      } catch (_) {
+      } catch (e) {
+        logAppError('auth.main-account-exists', e);
         if (!_authGuard.isCurrent(revision)) return _authCancelledMessage;
         // The database trigger remains the final guard if the availability
         // RPC is temporarily unreachable.
@@ -327,6 +339,7 @@ class AppState extends ChangeNotifier {
       if (!_authGuard.isCurrent(revision)) return _authCancelledMessage;
       return null;
     } on AuthException catch (e) {
+      logAppError('auth.sign-up', e);
       if (!_authGuard.isCurrent(revision)) return _authCancelledMessage;
       final message = e.message.toLowerCase().contains(
             'database error saving new user',
@@ -338,6 +351,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return message;
     } catch (e) {
+      logAppError('auth.sign-up', e);
       if (!_authGuard.isCurrent(revision)) return _authCancelledMessage;
       final message = errorText(e);
       _clearState();
@@ -373,12 +387,14 @@ class AppState extends ChangeNotifier {
       if (!_authGuard.isCurrent(revision)) return _authCancelledMessage;
       return null;
     } on AuthException catch (e) {
+      logAppError('auth.sign-in', e);
       if (!_authGuard.isCurrent(revision)) return _authCancelledMessage;
       _clearState();
       error = e.message;
       notifyListeners();
       return e.message;
     } catch (e) {
+      logAppError('auth.sign-in', e);
       if (!_authGuard.isCurrent(revision)) return _authCancelledMessage;
       final message = errorText(e);
       _clearState();
@@ -421,7 +437,9 @@ class AppState extends ChangeNotifier {
     final revision = _authGuard.revision;
     try {
       await db.auth.signOut();
-    } catch (_) {}
+    } catch (e) {
+      logAppError('auth.sign-out.cleanup', e);
+    }
     if (!_authGuard.isCurrent(revision)) return false;
     if (message != null) {
       error = message;
@@ -434,7 +452,15 @@ class AppState extends ChangeNotifier {
     _clearState();
     try {
       await db.auth.signOut();
-    } catch (_) {}
+    } catch (e) {
+      logAppError('auth.sign-out', e);
+      // Local state is already cleared, but a surviving server session must
+      // not be mistaken for a successful sign-out on the next launch.
+      _signOutFailed = true;
+      error = 'تم الخروج من التطبيق، لكن تعذّر إنهاء الجلسة على الخادم. '
+          'تحقق من الاتصال وحاول مجدداً.';
+      notifyListeners();
+    }
   }
 
   void _clearState() {
@@ -446,6 +472,7 @@ class AppState extends ChangeNotifier {
     products = <Product>[];
     customers = <Customer>[];
     orders = <OrderRow>[];
+    topItems = <TopItem>[];
     notifications = <AppNotification>[];
     _knownNotificationIds.clear();
     _notificationProfileId = null;
@@ -456,11 +483,18 @@ class AppState extends ChangeNotifier {
       _statTotals[key] = 0;
     }
     error = null;
+    _signOutFailed = false;
     busy = false;
     notifyListeners();
   }
 
   // -------------------- Loading and synchronization --------------------
+
+  void clearError() {
+    error = null;
+    _signOutFailed = false;
+    notifyListeners();
+  }
 
   void _handleRefreshError(Object error) {
     if (authUser == null || profile == null) return;
@@ -475,6 +509,7 @@ class AppState extends ChangeNotifier {
     if (!canAccessCustomers) customers = <Customer>[];
     if (!canAccessOrders) orders = <OrderRow>[];
     if (!can(kPermViewStats)) {
+      topItems = <TopItem>[];
       _statsLoaded = false;
       for (final key in _statCounts.keys) {
         _statCounts[key] = 0;
@@ -512,6 +547,7 @@ class AppState extends ChangeNotifier {
       }
       authUser = currentUser;
     } catch (e) {
+      logAppError('session.profile-refresh', e);
       // A network/profile-query failure is not proof that the session was
       // revoked. Keep the current session and retry on the next refresh.
       if (_authGuard.isCurrent(revision)) {
@@ -538,11 +574,27 @@ class AppState extends ChangeNotifier {
         if (canAccessCustomers) _loadCustomers(),
         if (canAccessOrders) _loadOrders(),
         if (isMain) _loadNotifications(),
-        if (can(kPermViewStats)) _loadStats(),
+        if (can(kPermViewStats)) ...<Future<void>>[
+          _loadStats(),
+          _loadTopItems(),
+        ],
       ];
       await Future.wait(requests);
-      if (_authGuard.isCurrent(revision)) error = null;
+      if (!_authGuard.isCurrent(revision)) return;
+      // After current_main_id() was hardened, an inactive or deleted main
+      // parent hides every store table from a secondary account. Fail closed
+      // with an explicit reason instead of showing empty lists inside the app.
+      if (!isMain &&
+          (mainProfile == null ||
+              !mainProfile!.isActive ||
+              mainProfile!.deletedAt != null)) {
+        error = 'الحساب الرئيسي موقوف أو محذوف؛ لا يمكن عرض بيانات المتجر.';
+        await _clearAfterFailedAuth();
+        return;
+      }
+      error = null;
     } catch (e) {
+      logAppError('session.data-refresh', e);
       if (_authGuard.isCurrent(revision)) error = errorText(e);
     } finally {
       // Never let an older response restore revoked data after a session or
@@ -610,6 +662,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> _loadCustomers() async {
     final revision = _authGuard.revision;
+    // Full-table snapshot keeps filtering instant on the device. If a store
+    // grows past a few thousand rows, replace this with keyset pagination.
     final result = await db
         .from('customers')
         .select('*')
@@ -642,6 +696,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _loadOrders() async {
     final revision = _authGuard.revision;
+    // Same trade-off as _loadCustomers: one snapshot per refresh, no paging.
     final result = await db
         .from('orders')
         .select('*')
@@ -699,21 +754,42 @@ class AppState extends ChangeNotifier {
     _notificationProfileId = ownerId;
     for (final notification in plan.immediate) {
       if (!_authGuard.isCurrent(revision)) return;
-      await _showNativeNotification(notification);
+      await _showNativeNotification(
+        notification,
+        expectedRevision: revision,
+      );
     }
   }
 
   /// Shows one OS notification. When delivery fails (offline start, permission
   /// denied, plugin error) the ID is forgotten in memory so the next refresh
-  /// retries it instead of silently dropping the alert.
-  Future<void> _showNativeNotification(AppNotification notification) async {
-    final outcome = await NotificationService.show(
-      notificationId: notification.id,
-      title: notification.title,
-      body: notificationBodyForDisplay(notification.body, pricesEnabled),
-    );
-    if (outcome == NotificationOutcome.failed) {
-      _knownNotificationIds.remove(notification.id);
+  /// retries it instead of silently dropping the alert. A session revision
+  /// is checked again after await so an old notification cannot mutate a
+  /// newer signed-in session.
+  Future<void> _showNativeNotification(
+    AppNotification notification, {
+    int? expectedRevision,
+  }) async {
+    final revision = expectedRevision ?? _authGuard.revision;
+    if (!_authGuard.isCurrent(revision)) return;
+    try {
+      final outcome = await _authGuard.runIfCurrent<NotificationOutcome>(
+        revision,
+        () => NotificationService.show(
+          notificationId: notification.id,
+          title: notification.title,
+          body: notificationBodyForDisplay(notification.body, pricesEnabled),
+        ),
+      );
+      if (outcome == null || !_authGuard.isCurrent(revision)) return;
+      if (outcome == NotificationOutcome.failed) {
+        _knownNotificationIds.remove(notification.id);
+      }
+    } catch (e) {
+      logAppError('notification.delivery', e);
+      if (_authGuard.isCurrent(revision)) {
+        _knownNotificationIds.remove(notification.id);
+      }
     }
   }
 
@@ -741,6 +817,19 @@ class AppState extends ChangeNotifier {
     // A partial response is not a successful server snapshot. Keep the local
     // fallback rather than presenting missing periods as genuine zeroes.
     _statsLoaded = seen.length == _statCounts.length;
+  }
+
+  Future<void> _loadTopItems() async {
+    final revision = _authGuard.revision;
+    if (!_authGuard.isCurrent(revision)) return;
+    final result = await db.rpc<List<dynamic>>(
+      'get_top_items',
+      params: <String, dynamic>{'p_limit': 10},
+    );
+    if (!_authGuard.isCurrent(revision)) return;
+    topItems = <TopItem>[
+      for (final row in result) TopItem.fromMap(asMap(row)),
+    ];
   }
 
   int _countSince(DateTime start) {
@@ -846,18 +935,29 @@ class AppState extends ChangeNotifier {
           schema: 'public',
           table: 'notifications',
           callback: (payload) {
-            if (!_authGuard.isCurrent(revision)) return;
-            _scheduleRefresh();
-            final record = payload.newRecord;
-            if (record.isEmpty || !isMain) return;
-            final notification = AppNotification.fromMap(asMap(record));
-            if (notification.userId != mainProfileId ||
-                notification.isRead ||
-                _knownNotificationIds.contains(notification.id)) {
-              return;
+            try {
+              if (!_authGuard.isCurrent(revision)) return;
+              _scheduleRefresh();
+              final record = payload.newRecord;
+              if (record.isEmpty || !isMain) return;
+              final notification = AppNotification.fromMap(asMap(record));
+              if (notification.userId != mainProfileId ||
+                  notification.isRead ||
+                  _knownNotificationIds.contains(notification.id)) {
+                return;
+              }
+              _knownNotificationIds.add(notification.id);
+              unawaited(
+                _showNativeNotification(
+                  notification,
+                  expectedRevision: revision,
+                ),
+              );
+            } catch (e) {
+              // A malformed Realtime payload must not escape the callback or
+              // prevent the periodic refresh from retrying the notification.
+              logAppError('realtime.notification-payload', e);
             }
-            _knownNotificationIds.add(notification.id);
-            unawaited(_showNativeNotification(notification));
           },
         )
         ..onPostgresChanges(
@@ -867,9 +967,16 @@ class AppState extends ChangeNotifier {
           callback: (_) {
             if (_authGuard.isCurrent(revision)) _scheduleRefresh();
           },
-        );
-      _realtimeChannel!.subscribe();
-    } catch (_) {
+        )
+        // In the pinned 2.8.0 API subscribe() is synchronous. Its status
+        // callback can still report asynchronous channel errors; refresh is
+        // the fallback when Realtime is unavailable or reconnects.
+        ..subscribe((_, error) {
+          if (error != null) logAppError('realtime.subscribe-status', error);
+          _scheduleRefresh();
+        });
+    } catch (e) {
+      logAppError('realtime.subscribe', e);
       // The periodic refresh remains available if Realtime is unreachable.
       _realtimeChannel = null;
     }
@@ -882,9 +989,29 @@ class AppState extends ChangeNotifier {
     _refreshDebounce = null;
     final channel = _realtimeChannel;
     _realtimeChannel = null;
+    if (channel != null) {
+      unawaited(
+        () async {
+          try {
+            await db.removeChannel(channel);
+          } catch (e) {
+            // removeChannel is asynchronous; a synchronous try around
+            // unawaited(...) would not contain its rejection.
+            logAppError('realtime.remove-channel', e);
+          }
+        }(),
+      );
+    }
+  }
+
+  Future<void> _refreshInBackground(String operation) async {
     try {
-      if (channel != null) unawaited(db.removeChannel(channel));
-    } catch (_) {}
+      await refreshAll();
+    } catch (e) {
+      // Timers and Realtime callbacks have no error zone to contain a failed
+      // future. Keep the failure contained and retry on a later refresh.
+      logAppError(operation, e);
+    }
   }
 
   void _scheduleRefresh() {
@@ -892,7 +1019,7 @@ class AppState extends ChangeNotifier {
     _refreshDebounce?.cancel();
     _refreshDebounce = Timer(const Duration(milliseconds: 500), () {
       if (_authGuard.isCurrent(revision) && profile != null) {
-        unawaited(refreshAll());
+        unawaited(_refreshInBackground('app.realtime-refresh'));
       }
     });
   }
@@ -902,12 +1029,37 @@ class AppState extends ChangeNotifier {
   Future<Map<String, dynamic>> _accountManager(
     Map<String, dynamic> body,
   ) async {
-    // FunctionsClient throws FunctionException for non-2xx responses.
-    final response = await db.functions.invoke('account-manager', body: body);
-    final data = response.data;
-    if (data is Map) return asMap(data);
-    if (data is String && data.isNotEmpty) return <String, dynamic>{'message': data};
-    throw 'استجابة غير صالحة من خدمة الحسابات.';
+    try {
+      // FunctionsClient throws FunctionException for non-2xx responses. Both
+      // that path and a 2xx error envelope must fail the mutation: callers must
+      // never treat an ignored response as a successful create/update/delete.
+      final response = await db.functions.invoke(
+        'account-manager',
+        body: body,
+      );
+      return requireAccountManagerSuccess(
+        response.data,
+        status: response.status,
+        expectedOperationId: body['operationId'] as String?,
+      );
+    } on AccountManagerException {
+      rethrow;
+    } on FunctionException catch (e) {
+      // Do not propagate raw Auth/REST details. The parser keeps only safe
+      // recovery codes and the operation id for manual reconciliation.
+      throw AccountManagerException(
+        accountManagerFailureMessage(e.details, status: e.status),
+      );
+    } catch (e) {
+      // Network and decoding failures can also contain URLs or upstream
+      // details. Never expose them through the generic errorText path.
+      logAppError('account.request', e);
+      throw AccountManagerException(
+        accountManagerFailureMessage(<String, dynamic>{
+          'operationId': body['operationId'],
+        }),
+      );
+    }
   }
 
   Future<void> _updateMainAccountOnServer({
@@ -957,22 +1109,56 @@ class AppState extends ChangeNotifier {
       return passwordTooShortMessage;
     }
 
+    final revision = _authGuard.revision;
     return runStoreMutation(
-      mutation: () async {
-        await _updateMainAccountOnServer(
-          name: cleanName,
-          email: cleanEmail,
-          password: password,
-        );
-        // Refresh the auth user when possible. The profile refresh below still
-        // works if the auth session needs to be refreshed on the next launch.
+      mutation: () => _updateMainAccountOnServer(
+        name: cleanName,
+        email: cleanEmail,
+        password: password,
+      ),
+      refresh: () async {
+        String? sessionWarning;
         try {
           await db.auth.refreshSession();
-        } catch (_) {}
+        } catch (e) {
+          logAppError('account.session-refresh', e);
+          sessionWarning = 'تم حفظ معلومات الحساب، لكن تعذّر تحديث جلسة '
+              'تسجيل الدخول. أعد المحاولة عند الاتصال.';
+        }
+        await refreshAll();
+        if (sessionWarning != null && _authGuard.isCurrent(revision)) {
+          // The server update is committed. Keep this as a separate warning
+          // instead of returning an error that could encourage a duplicate
+          // mutation retry.
+          error = sessionWarning;
+          notifyListeners();
+        }
+      },
+      onRefreshError: _handleRefreshError,
+    );
+  }
+
+  Future<String?> _runAccountOperation(Map<String, dynamic> body) async {
+    late final Map<String, dynamic> requestBody;
+    try {
+      final operationId = await AccountOperationStore.idFor(body);
+      requestBody = <String, dynamic>{...body, 'operationId': operationId};
+    } catch (e) {
+      logAppError('account.operation-id', e);
+      return 'تعذّر حفظ معرّف العملية؛ لم يتم إرسال طلب تغيير الحساب.';
+    }
+    final message = await runStoreMutation(
+      mutation: () async {
+        await _accountManager(requestBody);
       },
       refresh: refreshAll,
       onRefreshError: _handleRefreshError,
     );
+    if (message == null) {
+      // A lost response leaves the pending id in place for an identical retry.
+      await AccountOperationStore.clear(requestBody);
+    }
+    return message;
   }
 
   Future<String?> saveSubAccount({
@@ -997,7 +1183,7 @@ class AppState extends ChangeNotifier {
         !isPasswordLongEnough(password)) {
       return passwordTooShortMessage;
     }
-    final body = <String, dynamic>{
+    return _runAccountOperation(<String, dynamic>{
       'action': id == null ? 'create' : 'update',
       'name': name.trim(),
       'email': email.trim(),
@@ -1005,28 +1191,15 @@ class AppState extends ChangeNotifier {
       'permissions': permissions,
       if (id != null) 'id': id,
       if (password != null && password.isNotEmpty) 'password': password,
-    };
-    return runStoreMutation(
-      mutation: () async {
-        await _accountManager(body);
-      },
-      refresh: refreshAll,
-      onRefreshError: _handleRefreshError,
-    );
+    });
   }
 
   Future<String?> deleteSubAccount(String id) async {
     if (!isMain) return 'فقط الحساب الرئيسي يمكن حذف الحسابات الثانوية.';
-    return runStoreMutation(
-      mutation: () async {
-        await _accountManager(<String, dynamic>{
-          'action': 'delete',
-          'id': id,
-        });
-      },
-      refresh: refreshAll,
-      onRefreshError: _handleRefreshError,
-    );
+    return _runAccountOperation(<String, dynamic>{
+      'action': 'delete',
+      'id': id,
+    });
   }
 
   // -------------------- Orders --------------------
@@ -1128,9 +1301,12 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// Deletes a customer and all of that customer's invoices. Stock restored by
-  /// the RPC is transactional with the deletes; invoices are not orphaned.
-  Future<String?> deleteCustomer(String id) async {
+  /// Deletes a customer and all of that customer's invoices with an explicit
+  /// stock choice. The RPC applies that choice transactionally to every invoice.
+  Future<String?> deleteCustomer(
+    String id, {
+    required bool restoreStock,
+  }) async {
     if (!can(kPermDeleteCustomers)) {
       return 'لا تملك صلاحية حذف الزبائن.';
     }
@@ -1138,6 +1314,7 @@ class AppState extends ChangeNotifier {
       mutation: () async {
         await db.rpc('delete_customer', params: <String, dynamic>{
           'p_customer_id': id,
+          'p_restore_stock': restoreStock,
         });
       },
       refresh: refreshAll,
@@ -1187,12 +1364,16 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  Future<String?> deleteOrder(String orderId) async {
+  Future<String?> deleteOrder(
+    String orderId, {
+    required bool restoreStock,
+  }) async {
     if (!can(kPermDeleteOrders)) return 'لا تملك صلاحية حذف الفواتير.';
     return runStoreMutation(
       mutation: () async {
         await db.rpc('delete_order', params: <String, dynamic>{
           'p_order_id': orderId,
+          'p_restore_stock': restoreStock,
         });
       },
       refresh: refreshAll,
@@ -1213,6 +1394,89 @@ class AppState extends ChangeNotifier {
     return <OrderItem>[for (final row in result) OrderItem.fromMap(asMap(row))];
   }
 
+  /// Reads the invoice and its latest stock-review audit entry. The database
+  /// applies the same store/read permission checks as the orders tables.
+  Future<OrderStockReview> orderStockReview(String orderId) async {
+    // Keep the client-side guard aligned with the SQL privilege check and the
+    // existing orders RLS policy. Stats permission alone must never retrieve
+    // customer or item details; edit/delete order permissions already imply
+    // invoice read access in that policy.
+    if (!canAccessOrders) {
+      throw StateError('لا تملك صلاحية عرض تفاصيل المخزون');
+    }
+    final revision = _authGuard.revision;
+    final result = await db.rpc<List<dynamic>>(
+      'get_order_stock_review',
+      params: <String, dynamic>{'p_order_id': orderId},
+    );
+    if (!_authGuard.isCurrent(revision)) {
+      throw StateError(_authCancelledMessage);
+    }
+    if (result.isEmpty) {
+      throw StateError('لم يتم العثور على تفاصيل مراجعة المخزون.');
+    }
+    return OrderStockReview.fromMap(asMap(result.first));
+  }
+
+  /// Records a main-account review decision. Reconciliation deliberately does
+  /// not change product stock; subsequent stock transitions use the existing
+  /// exactly-once order state machine.
+  Future<String?> reviewOrderStock(
+    String orderId, {
+    required String decision,
+    String? evidenceType,
+    String? evidenceRef,
+    String? note,
+  }) async {
+    if (!isMain) return 'فقط الحساب الرئيسي يمكن مراجعة مخزون الفاتورة.';
+    final cleanDecision = decision.trim();
+    final cleanEvidenceType = evidenceType?.trim();
+    final cleanEvidenceRef = evidenceRef?.trim();
+    final cleanNote = note?.trim() ?? '';
+    if (!<String>{'keep_unknown', 'deducted', 'restored', 'not_deducted'}
+        .contains(cleanDecision)) {
+      return 'قرار مراجعة المخزون غير صالح.';
+    }
+    if (cleanNote.length > 2000) return 'ملاحظة المراجعة طويلة جداً.';
+    if ((cleanEvidenceType == null || cleanEvidenceType.isEmpty) !=
+        (cleanEvidenceRef == null || cleanEvidenceRef.isEmpty)) {
+      return 'يجب إدخال نوع الدليل ومرجعه معاً.';
+    }
+    if (cleanEvidenceRef != null && cleanEvidenceRef.length > 500) {
+      return 'مرجع الدليل طويل جداً.';
+    }
+    if (cleanDecision != 'keep_unknown' &&
+        (!<String>{'physical_count', 'documented_review'}
+                .contains(cleanEvidenceType) ||
+            cleanEvidenceRef == null ||
+            cleanEvidenceRef.isEmpty)) {
+      return 'التسوية تتطلب دليلاً موثّقاً: جرد فعلي أو مراجعة موثقة بمرجع.';
+    }
+    if (cleanDecision == 'keep_unknown' &&
+        cleanEvidenceType != null &&
+        cleanEvidenceType != 'review_note') {
+      return 'عند الإبقاء على unknown يمكن استخدام ملاحظة مراجعة فقط.';
+    }
+
+    return runStoreMutation(
+      mutation: () async {
+        await db.rpc('review_order_stock', params: <String, dynamic>{
+          'p_order_id': orderId,
+          'p_decision': cleanDecision,
+          'p_evidence_type': cleanEvidenceType == null || cleanEvidenceType.isEmpty
+              ? null
+              : cleanEvidenceType,
+          'p_evidence_ref': cleanEvidenceRef == null || cleanEvidenceRef.isEmpty
+              ? null
+              : cleanEvidenceRef,
+          'p_note': cleanNote,
+        });
+      },
+      refresh: refreshAll,
+      onRefreshError: _handleRefreshError,
+    );
+  }
+
   Future<String?> setOrderStatus(String orderId, String status) async {
     if (!isMain) return 'فقط الحساب الرئيسي يمكن تغيير حالة الفاتورة.';
     final revision = _authGuard.revision;
@@ -1224,11 +1488,14 @@ class AppState extends ChangeNotifier {
       if (!_authGuard.isCurrent(revision)) return _authCancelledMessage;
       final index = orders.indexWhere((order) => order.id == orderId);
       if (index >= 0) {
-        orders[index] = orders[index].copyWith(status: status);
+        final previous = orders[index];
+        applyOrderStatusToStats(_statCounts, _statTotals, previous, status);
+        orders[index] = previous.copyWith(status: status);
       }
       notifyListeners();
       return null;
     } catch (e) {
+      logAppError('order.status-update', e);
       if (!_authGuard.isCurrent(revision)) return _authCancelledMessage;
       return errorText(e);
     }
@@ -1253,6 +1520,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return order;
     } catch (e) {
+      logAppError('order.lookup', e);
       if (_authGuard.isCurrent(revision)) {
         error = errorText(e);
         notifyListeners();
@@ -1280,6 +1548,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
+      logAppError('notification.mark-read', e);
       if (_authGuard.isCurrent(revision)) {
         error = errorText(e);
         notifyListeners();
@@ -1304,6 +1573,7 @@ class AppState extends ChangeNotifier {
       }
       notifyListeners();
     } catch (e) {
+      logAppError('notification.mark-all-read', e);
       if (_authGuard.isCurrent(revision)) {
         error = errorText(e);
         notifyListeners();

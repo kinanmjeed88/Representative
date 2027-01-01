@@ -21,16 +21,89 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter test
+      - name: Run flutter test
+        shell: bash
+        run: |
+          set +e
+          flutter test --reporter expanded > "$RUNNER_TEMP/flutter-test.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/flutter-test.log"
+          exit "$status"
+      - name: Annotate Flutter test failures
+        if: failure()
+        run: python3 .github/scripts/annotate_failure.py "$RUNNER_TEMP/flutter-test.log" "Flutter test"
       # Errors, warnings, and infos all fail the build. No ignores or flags hide them.
       - run: flutter analyze
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: denoland/setup-deno@v2
         with:
           deno-version: 2.9.10
       - name: Edge Function password policy tests
         run: deno test --allow-read supabase/functions/_shared/password_test.ts
+      - name: Edge Function smoke tests
+        run: node supabase/tests/edge_password_smoke.mjs
+        env:
+          DENO_BIN: deno
+      - name: Account-manager update recovery tests
+        run: node supabase/tests/account_manager_update_test.mjs
+        env:
+          DENO_BIN: deno
       - name: Type-check Edge Functions
         run: deno check supabase/functions/account-manager/index.ts supabase/functions/main-account-settings/index.ts
+
+  database:
+    name: Postgres database tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: representative_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d representative_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      postgres_claims:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: representative_claims
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d representative_claims"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: supabase/tests/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: supabase/tests
+      - run: npm run test:current-main-id
+        working-directory: supabase/tests
+      - run: npm run test:invoice-stock
+        working-directory: supabase/tests
+      - run: npm run test:account-operations
+        working-directory: supabase/tests
+      - run: npm run test:invoice-stock-concurrency
+        working-directory: supabase/tests
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/representative_test
+      - run: npm run test:account-operation-claims
+        working-directory: supabase/tests
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/representative_claims
 
   android:
     name: Android APK
@@ -50,7 +123,47 @@ jobs:
         run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter build apk --release
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 secret is missing" >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/representative-release.p12"
+      - name: Build signed release APK
+        env:
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/representative-release.p12
+          RELEASE_KEYSTORE_TYPE: PKCS12
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set +e
+          flutter build apk --release > "$RUNNER_TEMP/flutter-android.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/flutter-android.log"
+          exit "$status"
+      - name: Annotate Android build failure
+        if: failure()
+        run: python3 .github/scripts/annotate_failure.py "$RUNNER_TEMP/flutter-android.log" "Android release build"
+      - name: Verify signed release APK
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$apk"
+          test -d "$ANDROID_HOME/build-tools"
+          apksigner_bin="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$apksigner_bin"
+          "$apksigner_bin" verify --verbose --print-certs "$apk"
+          sha256sum "$apk"
+      - name: Remove release keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/representative-release.p12"
       - uses: actions/upload-artifact@v6
         with:
           name: android-apk
@@ -69,7 +182,16 @@ jobs:
           cache: true
       - run: flutter config --no-analytics
       - run: flutter pub get
-      - run: flutter build windows --release
+      - name: Build Windows release
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "flutter-windows.log"
+          & flutter build windows --release 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Annotate Windows build failure
+        if: failure()
+        shell: pwsh
+        run: python .github/scripts/annotate_failure.py "$env:RUNNER_TEMP/flutter-windows.log" "Windows release build"
       - name: Verify PDF fonts in the Windows release bundle
         shell: pwsh
         run: |

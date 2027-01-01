@@ -11,9 +11,7 @@ function isPasswordLongEnough(password: string): boolean {
   return password.length >= MIN_PASSWORD_LENGTH;
 }
 
-const supabaseUrl =
-  Deno.env.get("SUPABASE_URL") ??
-  "https://qeejpdijhksxkmtzpbdj.supabase.co";
+const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey =
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
   Deno.env.get("ACCOUNT_MANAGER_SERVICE_KEY") ??
@@ -61,7 +59,7 @@ async function readBody(response: Response): Promise<any> {
 }
 
 async function main(request: Request) {
-  if (!serviceRoleKey) {
+  if (!supabaseUrl || !serviceRoleKey) {
     return json({ error: "Account settings service is not configured" }, 500);
   }
 
@@ -217,7 +215,14 @@ Deno.serve(async (request) => {
   try {
     return await main(request);
   } catch (error) {
-    console.error(error);
+    // Upstream exceptions can contain emails, request bodies, or tokens.
+    // Log only a fixed stage and a broad type, never the exception itself.
+    console.error(
+      JSON.stringify({
+        stage: "unhandled",
+        errorType: error instanceof Error ? "Error" : typeof error,
+      }),
+    );
     return json({ error: "Internal server error" }, 500);
   }
 });

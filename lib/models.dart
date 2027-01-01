@@ -1,5 +1,7 @@
 // Data models matching the public Supabase schema.
 
+import 'dart:convert';
+
 num toNum(dynamic value) {
   if (value == null) return 0;
   if (value is num) return value;
@@ -268,6 +270,84 @@ class OrderItem {
         unitPrice: toNum(map['unit_price']),
         subtotal: toNum(map['subtotal']),
         storeId: map['store_id'] == null ? null : toStr(map['store_id']),
+      );
+}
+
+/// Invoice details and the latest audited stock review returned by
+/// `get_order_stock_review`. Item rows are intentionally not aggregated: the
+/// review screen must show duplicate product lines exactly as stored.
+class OrderStockReview {
+  OrderStockReview({
+    required this.orderId,
+    required this.orderNumber,
+    required this.customerName,
+    required this.orderStatus,
+    required this.stockState,
+    required this.items,
+    this.reviewStatus,
+    this.decision,
+    this.evidenceType,
+    this.evidenceRef,
+    this.note = '',
+    this.reviewedBy,
+    this.reviewedByName,
+    this.reviewedAt,
+  });
+
+  final String orderId;
+  final int orderNumber;
+  final String customerName;
+  final String orderStatus;
+  final String stockState;
+  final List<OrderItem> items;
+  final String? reviewStatus;
+  final String? decision;
+  final String? evidenceType;
+  final String? evidenceRef;
+  final String note;
+  final String? reviewedBy;
+  final String? reviewedByName;
+  final DateTime? reviewedAt;
+
+  bool get isUnknown => stockState == 'unknown';
+
+  factory OrderStockReview.fromMap(Map<String, dynamic> map) {
+    final rawItems = map['items'];
+    final decodedItems = rawItems is String ? jsonDecode(rawItems) : rawItems;
+    final items = <OrderItem>[
+      if (decodedItems is List)
+        for (final item in decodedItems)
+          if (item is Map) OrderItem.fromMap(Map<String, dynamic>.from(item)),
+    ];
+    return OrderStockReview(
+      orderId: toStr(map['order_id']),
+      orderNumber: toIntValue(map['order_number']),
+      customerName: toStr(map['customer_name']),
+      orderStatus: toStr(map['order_status']),
+      stockState: toStr(map['stock_state']),
+      items: items,
+      reviewStatus: map['review_status'] == null ? null : toStr(map['review_status']),
+      decision: map['decision'] == null ? null : toStr(map['decision']),
+      evidenceType: map['evidence_type'] == null ? null : toStr(map['evidence_type']),
+      evidenceRef: map['evidence_ref'] == null ? null : toStr(map['evidence_ref']),
+      note: toStr(map['note']),
+      reviewedBy: map['reviewed_by'] == null ? null : toStr(map['reviewed_by']),
+      reviewedByName: map['reviewed_by_name'] == null ? null : toStr(map['reviewed_by_name']),
+      reviewedAt: toDate(map['reviewed_at']),
+    );
+  }
+}
+
+/// One row returned by Postgres `get_top_items(p_limit)`.
+class TopItem {
+  const TopItem({required this.name, required this.quantity});
+
+  final String name;
+  final int quantity;
+
+  factory TopItem.fromMap(Map<String, dynamic> map) => TopItem(
+        name: toStr(map['product_name']),
+        quantity: toIntValue(map['quantity']),
       );
 }
 

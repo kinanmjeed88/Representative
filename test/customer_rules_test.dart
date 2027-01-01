@@ -86,9 +86,9 @@ void main() {
       },
     );
 
-    expect(await app.deleteCustomer('customer-1'),
+    expect(await app.deleteCustomer('customer-1', restoreStock: true),
         'لا تملك صلاحية حذف الزبائن.');
-    expect(await app.deleteOrder('order-1'),
+    expect(await app.deleteOrder('order-1', restoreStock: true),
         'لا تملك صلاحية حذف الفواتير.');
     expect(await app.setOrderStatus('order-1', 'confirmed'),
         'فقط الحساب الرئيسي يمكن تغيير حالة الفاتورة.');

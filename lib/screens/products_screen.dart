@@ -17,6 +17,7 @@ class ProductsScreen extends StatefulWidget {
 class _ProductsScreenState extends State<ProductsScreen> {
   final TextEditingController _search = TextEditingController();
   bool _searchOpen = false;
+  String? _togglingProductId;
 
   @override
   void dispose() {
@@ -43,6 +44,27 @@ class _ProductsScreenState extends State<ProductsScreen> {
       context: context,
       builder: (_) => ProductFormDialog(existing: p),
     );
+  }
+
+  Future<void> _toggleActive(Product p, bool value) async {
+    if (_togglingProductId != null) return;
+    setState(() => _togglingProductId = p.id);
+    final error = await AppState.instance.saveProduct(
+      id: p.id,
+      name: p.name,
+      price: p.price,
+      unit: p.unit,
+      stock: p.stock,
+      category: p.category,
+      isActive: value,
+    );
+    if (!mounted) return;
+    setState(() => _togglingProductId = null);
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+    }
   }
 
   String _details(Product product, bool showPrices) {
@@ -154,15 +176,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           children: <Widget>[
                             Switch(
                               value: p.isActive,
-                              onChanged: (v) => app.saveProduct(
-                                id: p.id,
-                                name: p.name,
-                                price: p.price,
-                                unit: p.unit,
-                                stock: p.stock,
-                                category: p.category,
-                                isActive: v,
-                              ),
+                              onChanged: _togglingProductId == null
+                                  ? (v) => _toggleActive(p, v)
+                                  : null,
                             ),
                             IconButton(
                               tooltip: 'تعديل المادة',

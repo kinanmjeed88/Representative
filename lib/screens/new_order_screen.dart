@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_navigation.dart';
 import '../app_state.dart';
 import '../config.dart';
+import '../diagnostics.dart';
 import '../customer_form.dart';
 import '../models.dart';
 import '../utils.dart';
@@ -261,6 +262,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       // authoritative if the cached row was actually deleted.
       return fresh.isEmpty ? cached : fresh;
     } catch (e) {
+      logAppError('customers.lookup', e);
       // Cached matches are still safe to present when the lookup is
       // unavailable: they never result in an automatic invoice creation.
       if (cached.isNotEmpty) return cached;

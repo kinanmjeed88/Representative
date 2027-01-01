@@ -1,0 +1,12 @@
+-- SUPERSEDED — DO NOT APPLY THIS FILE.
+--
+-- This unapplied draft was found to replace public.update_order with an older
+-- body and to restore stock without proving whether a historical deduction had
+-- occurred. Applying it would risk losing the customer-identity fixes from
+-- 20261230110157 and could change stock incorrectly.
+--
+-- The safe, reviewed implementation is in:
+--   20261230235900_invoice_stock_choice_and_state.sql
+--
+-- This file is intentionally left as a deprecation notice only. It was not
+-- applied to the remote Supabase project.

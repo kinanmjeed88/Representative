@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../config.dart';
+import '../diagnostics.dart';
 import '../widgets.dart';
 import '../password_policy.dart';
 
@@ -39,7 +40,8 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       final exists = await AppState.instance.mainAccountExists();
       if (mounted) setState(() => _mainExists = exists);
-    } catch (_) {
+    } catch (e) {
+      logAppError('auth.main-account-check', e);
       // If the check is unavailable, let signUp use the server-side guard.
       if (mounted) setState(() => _mainExists = null);
     } finally {

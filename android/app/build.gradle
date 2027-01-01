@@ -5,6 +5,15 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// Release signing is provided at build time from GitHub Actions secrets (never committed).
+def releaseSigningSecrets = [
+    RELEASE_KEYSTORE_PATH  : System.getenv("RELEASE_KEYSTORE_PATH"),
+    KEYSTORE_STORE_PASSWORD: System.getenv("KEYSTORE_STORE_PASSWORD"),
+    KEYSTORE_KEY_ALIAS     : System.getenv("KEYSTORE_KEY_ALIAS"),
+    KEYSTORE_KEY_PASSWORD  : System.getenv("KEYSTORE_KEY_PASSWORD"),
+]
+def hasReleaseSigning = releaseSigningSecrets.values().every { it }
+
 android {
     namespace = "com.kinanmjeed88.representative"
     // flutter_local_notifications 19 requires Android API 35.
@@ -29,12 +38,35 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(releaseSigningSecrets["RELEASE_KEYSTORE_PATH"])
+                storeType System.getenv("RELEASE_KEYSTORE_TYPE") ?: "PKCS12"
+                storePassword releaseSigningSecrets["KEYSTORE_STORE_PASSWORD"]
+                keyAlias releaseSigningSecrets["KEYSTORE_KEY_ALIAS"]
+                keyPassword releaseSigningSecrets["KEYSTORE_KEY_PASSWORD"]
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            // Never silently produce a debug-signed release. If secrets are
+            // absent, the task-graph guard below fails the release build.
+            signingConfig = signingConfigs.release
         }
+    }
+}
+
+// Never upload a debug-signed release APK: fail fast when release signing secrets are absent.
+gradle.taskGraph.whenReady { graph ->
+    def releaseTask = graph.allTasks.find { it.name.toLowerCase(Locale.ROOT).contains("release") }
+    if (releaseTask != null && !hasReleaseSigning) {
+        def missing = releaseSigningSecrets.findAll { !it.value }.keySet().join(", ")
+        throw new GradleException(
+            "Release signing secrets are required to build a release APK. Missing: ${missing}."
+        )
     }
 }
 

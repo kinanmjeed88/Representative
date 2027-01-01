@@ -1,7 +1,9 @@
 # تدقيق المشروع ونتائج الإصلاح
 
-التاريخ: 2026-12-29 (UTC)  
+التاريخ: 2026-12-30 (UTC)
 النطاق: تطبيق Flutter أونلاين لنظامي Android وWindows، مشروع Supabase `qeejpdijhksxkmtzpbdj`.
+
+> **حالة المراجعة الحالية:** الأقسام التاريخية أدناه تحفظ نتائج تدقيق سابقة ولا تُعد دليلاً على النشر النهائي. الحالة الحالية للمigrations وEdge Functions والاختبارات موضحة في الأقسام الموسومة "الحالة الحالية" وفي `README.md`. لا يُعد نجاح بناء وحده دليلاً على صحة السلوك.
 
 ## Findings / النتائج
 
@@ -41,27 +43,18 @@
 - `get_order_stats` و`get_top_items` يستثنيان الفواتير الملغاة ولا يحتاجان تنزيل سجل الفواتير كاملًا.
 - Realtime publication يتضمن `profiles` و`products` و`customers` و`orders` و`order_items` و`notifications`.
 
-## Migrations
+## Migrations — الحالة الحالية
 
-المرجع هو `supabase_migrations.schema_migrations` في المشروع البعيد. الأسماء المحلية طابقت المعرّفات البعيدة 12 من 12. قائمة الترقيم القديمة (`20261229120000` وما بعده) لم تعد مرجعاً، لأنها لم تكن المعرّفات المطبّقة.
+لم تُجرَ في هذه الجولة قراءة جديدة لسجل migrations على المشروع الأصلي `qeejpdijhksxkmtzpbdj`؛ لذا لا توجد هنا شهادة أن نسخة بعيدة محددة طُبّقت. السجل التاريخي المذكور سابقاً يظل تاريخياً فقط، ولا يُستخدم كدليل على مطابقة نص أو حالة النشر الحالية.
 
-| # | المعرّف البعيد | الاسم البعيد | الملف المحلي | التحقق من المحتوى |
-|---|---|---|---|---|
-| 1 | `20261228203314` | `supermarket_schema` | `20261228203314_supermarket_schema.sql` | كُتب من نص الخادم؛ md5 الكامل متطابق |
-| 2 | `20261229053224` | `supermarket_app_refinements` | `20261229053224_supermarket_app_refinements.sql` | كُتب من نص الخادم؛ لم يُقارن md5 عند الكتابة |
-| 3 | `20261229084555` | `supermarket_security_and_transactions` | `20261229084555_supermarket_security_and_transactions.sql` | متطابق بعد إزالة التعليقات |
-| 4 | `20261229085059` | `supermarket_hardening` | `20261229085059_supermarket_hardening.sql` | متطابق بعد إزالة التعليقات |
-| 5 | `20261229085141` | `supermarket_privileges` | `20261229085141_supermarket_privileges.sql` | متطابق |
-| 6 | `20261229090221` | `supermarket_service_role_privileges` | `20261229090221_supermarket_service_role_privileges.sql` | متطابق |
-| 7 | `20261229100552` | `single_main_account_20261229` | `20261229100552_single_main_account_20261229.sql` | متطابق |
-| 8 | `20261229114730` | `store_preferences_and_signup_guard_20261229` | `20261229114730_store_preferences_and_signup_guard_20261229.sql` | متطابق |
-| 9 | `20261229215145` | `customer_invoice_management_20261229` | `20261229215145_customer_invoice_management_20261229.sql` | متطابق |
-| 10 | `20261230110157` | `customer_autocomplete_identity_20261230` | `20261230110157_customer_autocomplete_identity_20261230.sql` | متطابق |
-| 11 | `20261230161533` | `20261230110158_secure_parent_profile` | `20261230161533_20261230110158_secure_parent_profile.sql` | متطابق (الاسم يحمل `20261230110158` كجزء من الاسم البعيد) |
-| 12 | `20261230173407` | `revoke_destructive_table_privileges` | `20261230173407_revoke_destructive_table_privileges.sql` | المحتوى متطابق؛ طُبّق مرة واحدة بموافقة المستخدم |
+| الملف المحلي | الحالة في هذه الجولة |
+|---|---|
+| `20261230223000_cancel_order_stock_and_edit_guard.sql` | **إشعار إهمال فقط — لا تُطبَّق**؛ لا يحتوي implementation بدلالة تشغيلية |
+| `20261230235900_invoice_stock_choice_and_state.sql` | مصدر محلي لاختيار المخزون وحماية الحذف/الحالة؛ حالة النشر البعيد غير مُتحقَّق منها هنا |
+| `20261230235901_unknown_stock_review.sql` | مصدر محلي للمراجعة والتسوية؛ لا يُطبَّق دون موافقة صريحة وتحقيق لاحق |
+| `20261230240000_account_operation_idempotency.sql` | مصدر محلي لجدول binding؛ ظهر في سجل مشروع الاختبار تحت `20270101160236`، وغير مطبّق على الإنتاج في هذه المراجعة |
 
-- لم تُعَد تشغيل أي migration مطبّقة، ولم تُحذف بيانات.
-- الأسماء في الجدول مطابقة لما أعادته `list_migrations` على المشروع البعيد. لا تُعاد تسمية أي ملف مطبّق.
+لم تُعَد تشغيل migrations المطبّقة ولا حُذفت بيانات الإنتاج. التفاصيل والحالة التفصيلية في `README.md`.
 
 ## Grants على الجداول الستة
 
@@ -86,8 +79,8 @@
 
 ## الأسرار والمفاتيح
 
-- **الفحص:** لا توجد قيم أسرار في شجرة العمل أو تاريخ Git. الفحص بالعدد فقط: 0 رموز JWT، 0 مفاتيح `sb_secret_`، مفتاح `sb_publishable` واحد وهو مفتاح عميل علني، و0 تعيينات مفاتيح hex. `git grep` على HEAD: 0 نتائج. ظهرت أسماء الملفات فقط في مطابقات النمط.
-- **`list_secrets`:** استُدعيت سابقاً لأسماء الأسرار فقط؛ لم تُسجَّل القيم في الجلسة ولا تُعرض هنا. لا يمكن من هذه البيئة التأكد مما إذا ظهرت قيمة في مخرجات أداة سابقة. لم يُثبت أي تسريب في الملفات أو Git أو السجلات التي استطعت فحصها. سجلات CI لا تُنزَّل من هنا (الـ blob host محظور).
+- **الفحص الحالي:** فُحصت الملفات الـ55 المعدّلة/غير المتتبعة في diff الحالي بأنماط JWT و`sb_secret_` ومفاتيح PRIVATE KEY وتعيينات الاعتماديات. لم تظهر JWT حقيقية أو مفتاح خاص؛ ظهرت قيم fixtures تجريبية فقط مثل `sb_secret_local_smoke` و`sb_publishable_local_smoke` وكلمات مرور تجريبية في اختبارات Edge. مفتاح `sb_publishable` في `lib/config.dart` عميل علني مقصود. هذا فحص للـdiff الحالي وليس شهادة شاملة عن تاريخ Git أو سجلات CI.
+- **`list_secrets`:** أسماء المتغيرات المطلوبة ظهرت في metadata مشروع الاختبار، بما فيها `SUPABASE_URL` و`SUPABASE_SECRET_KEYS` و`SUPABASE_PUBLISHABLE_KEYS` و`SUPABASE_ANON_KEY` و`SUPABASE_SERVICE_ROLE_KEY` (deprecated). لم أستخدم أو أنشر أو أطلب قيم Secrets؛ التحقق يتم بأسماء المتغيرات وقيم fixtures محلية فقط. لم يُثبت تسريب في الملفات أو Git؛ سجلات CI لا تُنزَّل من هنا.
 - **الحكم:** لم يُدوَّر أي مفتاح إنتاج، لأن التسريب غير مثبت، ولا يُدوَّر مفتاح عشوائياً.
 - **خطة التدوير إذا ثبت التسريب** (لم تُنفَّذ):
   1. تحديد المفتاح المتأثر: `service_role` أو `ACCOUNT_MANAGER_SERVICE_KEY`. المفتاح `sb_publishable` عميل علني ولا يُدوَّر لهذا السبب.
@@ -96,29 +89,42 @@
   4. إلغاء المفتاح القديم فقط بعد نجاح الاختبار، وتوثيق الوقت.
   5. إن تعذّر أي اختبار، لا يُلغى المفتاح القديم.
 
-## نشر Edge Functions وتوحيد كلمة المرور
+## فحص شجرة العمل — نتيجة فحص سابقة (2026-12-30)
 
-- `account-manager`: الإصدار 4 ← 6 (`ACTIVE`، `verify_jwt = true`).
-- `main-account-settings`: الإصدار 1 ← 3 (`ACTIVE`، `verify_jwt = true`).
-- **خطأ نشر مؤقت:** الإصداران الوسيطان (`account-manager` v5 و`main-account-settings` v2) حملا تعبير البريد بشرطة مائلة مضاعفة (`[^\\s@]`)، فيرفضان بريداً يحتوي الحرف `s` أو الشرطة المائلة. استمر ذلك حوالي دقيقة قبل التصحيح في v6 وv3. الرفض يحدث قبل أي كتابة في الكود، ولم يُسجَّل أي استدعاء خلال النافذة. تم التحقق من الإصدارين النهائيين عبر `get_edge_function` بعد النشر.
+- كانت قائمة `git ls-files --others --exclude-standard` في ذلك الفحص تحتوي **22 ملفاً غير متتبع**؛ راجعنا ملفات المصدر والاختبارات والمigrations ذات الصلة، ولا يوجد ملف temp داخل شجرة Git. هذه ليست دعوى بمراجعة كل سطر من كل ملف، بما فيه lockfile.
+- مسح redacted للمصدر والاختبارات لم يجد قيمة service-role أو مفتاحاً خاصاً. وجد مفتاح `sb_publishable` عميلٌ مقصود في `lib/config.dart`، وعناوين PostgreSQL تجريبية محلية، وكلمات مرور fixtures في الاختبارات فقط؛ لم تُعرض قيمها هنا.
+- ملفا نتائج اختبارين خارج المستودع (`/tmp/representative-invoice-stock-results.json` و`/tmp/representative-current-main-id-results.json`) فُحصا وأُزيلا بعد التحقق. هذا فحص لشجرة العمل الحالية، وليس شهادة شاملة عن تاريخ Git أو سجلات CI.
+
+## نشر Edge Functions وتوحيد كلمة المرور — الحالة الحالية
+
+- قراءة `get_edge_function` التاريخية أشارت إلى `account-manager` الإصدار `6` و`main-account-settings` الإصدار `3`؛ هذه قراءة سابقة لا تصف بالضرورة diff الحالي.
+- على مشروع الاختبار `hfqpmqvoowauesnwqgcn`: `main-account-settings` و`account-manager` كلتاهما `ACTIVE` الإصدار `1` و`verify_jwt=true`؛ نُشر `account-manager` بعد preflight وموافقة صريحة باستخدام نسخة minified مولّدة من المصدر المحلي واجتازت الاختبارات عليها. read-back metadata نجح، لكن `get_edge_function` truncated body في الوسط، لذلك لم تكتمل مقارنة byte الكاملة ولا اختبار hosted Auth/Profiles/RLS. مشروع الإنتاج لم يتغير.
+- توافق المفاتيح: `account-manager` يقرأ `default` من `SUPABASE_SECRET_KEYS`، ويستخدم `default` من `SUPABASE_PUBLISHABLE_KEYS` عند توفره للتحقق من user JWT، مع fallback للـ`SUPABASE_ANON_KEY` ثم legacy. يرسل `sb_secret_` في `apikey` فقط للعمليات الإدارية، ولا يستخدمه للتحقق من المستخدم؛ ويفشل الإعداد إذا غاب مفتاح المستخدم أو كان سرياً. يبقى `verify_jwt=true` للمستخدمين. اختبر ذلك محلياً بـdefault وlegacy وsecret-only بلا مفتاح مستخدم منخفض الصلاحيات؛ نُشر على مشروع الاختبار فقط بعد موافقة صريحة، ولم يُنشر على الإنتاج.
+- مشروع الإنتاج `qeejpdijhksxkmtzpbdj` لم تُجرَ عليه تغييرات في هذه الجولة. النشر المشروط: نجاح الاختبارات وتوفر صلاحية نشر معتمدة، ثم قراءة كل دالة بعد النشر ومقارنة نصها مع المصدر. إذا تعذّر أي شرط أو مقارنة، لا نعلن إصلاح الإنتاج.
+- السجل التاريخي للإصدارات 4←6 و1←3 وخطأ تعبير البريد المؤقت يبقى تاريخياً فقط؛ ليس دليلاً على نشر إصلاح الاستعادة الحالي.
 - كلمة المرور: 6 أحرف في التطبيق و`account-manager` و`main-account-settings`، و`password_min_length` في Supabase بقي 6 بقرار المستخدم.
 
-## Tests executed and results
+## Tests executed and results — الحالة الحالية
 
-تشغيل محلي في هذه البيئة:
+### التحقق المحلي للمصدر المدمج
 
-- `deno test --allow-read supabase/functions/_shared/password_test.ts` (Deno 2.9.10): **5/5 نجحت**. تتضمن قبول 6 ورفض 5 وقبول الأطول، واختبار انحراف يفشل إذا عادت إحدى الدالتين إلى 8.
-- `deno check` للدالتين: **نجح**.
-- `DENO_BIN=deno node supabase/tests/edge_password_smoke.mjs`: **6/6 نجحت**. طلبات حقيقية لكل دالة ضد خادم وهمي على `127.0.0.1` بمفتاح وهمي: 5 أحرف ← 400 بالرسالة الموحدة، و6 و8 ← 200.
-- `supabase/tests/current_main_id_rls_test.cjs` (PGlite، سابقاً): نجح، وreplay الـ12 migration نجح قبل الدمج.
+- `deno test --allow-read supabase/functions/_shared/password_test.ts` (Deno 2.9.10): **5/5 نجحت**.
+- `deno check` للدالتين `account-manager` و`main-account-settings`: **نجح**.
+- `DENO_BIN=deno node supabase/tests/edge_password_smoke.mjs`: **13/13 نجحت** ضد stub محلي فقط، بما فيه default secret/publishable، fallback legacy، رؤوس main-account-settings، ورفض secret-only بلا مفتاح مستخدم منخفض الصلاحيات، مع فحص headers.
+- `DENO_BIN=deno node supabase/tests/account_manager_update_test.mjs`: **51 سيناريو نجحت** إضافة إلى فحص عدم ظهور كلمات المرور في السجلات (إجمالي 52 سطر `PASS`). تغطي Create/Update/Delete، retry العميل بعد فقدان الاستجابة، binding operation ID ورقم resource، تحقق `verified` لسجل completed، علامات reconciliation للـCreate/Delete الغامضين، نجاح الإنشاء والتحقق من Profile، الفشل والشبكة والاستعادة، و DELETE الشبكي قبل إثبات الرفض، والبريد المكرر/غير الصالح، الصلاحيات، والتزامن. هذه نتائج stub فقط.
+- النسخة minified الموزَّعة على مشروع الاختبار اجتازت أيضاً `deno check` و`edge_password_smoke.mjs` **13/13** و`account_manager_update_test.mjs` **51/51** ضد stub محلي فقط.
+- `test:account-operations`: **6 فحوص PGlite نجحت** لقيود جدول `account_operations` وRLS؛ لا تثبت تطبيق Migration أو RLS على Supabase الحقيقي.
+- `test:current-main-id` و`test:invoice-stock`: نجحا على PGlite؛ الأخير **43/43**، بما فيه fail-closed للبنود الناقصة/غير الصالحة، وفصل retry بين المراجعين، وRLS مع منح DML مؤقت في بيئة PGlite المعزولة.
+- على PostgreSQL 17.12 disposable محلي نجح في الجولة الحالية **13/13** لقيود claims، و**6/6** لقيود idempotency، و**43/43** للمخزون، و**4/4** للتزامن، مع assertions لـ`current_main_id`؛ ونجح PostgREST المعزول السابق **6/6** لclaim/RLS. replay يستبعد صراحة ملف المنع `20261230223000`. هذه بيئة محلية وليست Supabase hosted.
+- اختبارات Dart/Flutter الجديدة نُفّذت ونجحت في CI على النسخة `6a1cc97`؛ لم تُنفَّذ محلياً لأن Flutter/Dart غير مكتملين في هذه البيئة.
 
-تشغيل CI على الفرع (commit `ba89318`، run `52817024317`):
+### CI مكتملة على Commit `6a1cc97`
 
-- **Analyze**: `flutter test` نجح، و`flutter analyze` نجح بـ "No issues found!"، وخطوات Deno نجحت.
-- **Android APK**: نجح. artifact `android-apk` بحجم 27,092,985 بايت.
-- **Windows**: نجح. artifact `windows-build` بحجم 16,309,322 بايت.
+- runs `53178499754` (push) و`53178504485` (pull request): نجحت jobs Analyze وPostgres وAndroid APK وWindows.
+- Analyze نفّذ `flutter pub get` و`flutter test` و`flutter analyze` واختبارات Deno؛ Database نفّذ PGlite وPostgreSQL والتزامن وclaims.
+- Android نفّذ signed release ثم `apksigner verify` ورفع `android-apk` (`18416389490`)؛ Windows نفّذ build وفحص خطوط PDF ورفع `windows-build` (`18418095167`). لم يُنزّل ملف الـblob إلى هذه البيئة.
 
-ملاحظة عن التوثيق القديم: معرّفات CI `52525049670` و`52525055930` و`52487117256` تخص فرعاً آخر (`arena/5f098bd7-representative`) وcommit `b484430` غير الموجود في هذا المستودع، لذلك لا تُعتمد كدليل على هذا الفرع.
+النتائج الأقدم مثل commit `ba89318` وrun `52817024317` ومعرّفات فرع `arena/5f098bd7-representative` تاريخية وليست دليل CI النهائي لهذا الفرع.
 
 ## الاختبارات الآلية الجديدة
 
@@ -126,10 +132,21 @@
 |---|---|
 | `test/password_policy_test.dart` (4) | الحد 6، رفض 5، قبول 6، قبول الأطول |
 | `test/invoice_actions_test.dart` (6) | طباعة ناجحة، إلغاء الحوار لا يُعد خطأ، تصدير ناجح باسم `invoice_N.pdf`، بدون اتصال (الأصناف غير محمّلة) يوقف الإجراء قبل فتح أي حوار، غياب خدمة الطباعة، فشل نافذة المشاركة |
-| `test/notification_delivery_test.dart` (13) | إشعار ناجح مع ID ثابت، منع التكرار، عدم إعادة التشغيل بعد إعادة فتح التطبيق، فشل التهيئة بدون اتصال، عدم حفظ فشل التهيئة، إعادة المحاولة بعد فشل العرض، استثناء التهيئة، رفض الإشعارات على Android ثم قبولها لاحقاً، رفض الإذن عند تسجيل الدخول، عدم تشغيل فحص Android على Windows |
+| `test/notification_delivery_test.dart` (17) | إشعار ناجح مع ID ثابت، منع التكرار، عدم إعادة التشغيل بعد إعادة فتح التطبيق، فشل التهيئة بدون اتصال، عدم حفظ فشل التهيئة، إعادة المحاولة بعد فشل العرض، فشل حفظ سجل IDs، استثناء التهيئة، رفض الإشعارات على Android ثم قبولها لاحقاً، رفض الإذن عند تسجيل الدخول، عدم تشغيل فحص Android على Windows، والتزامن وفشل التخزين |
+| `test/account_manager_response_test.dart` (6) | قبول envelope `ok:true` مع `verified:true` وoperationId المطابق، رفض HTTP/error/verified/mismatch envelope، والاحتفاظ برموز الاستعادة دون تسريب تفاصيل upstream |
+| `test/account_operation_test.dart` (3) | توليد UUID، reuse operation ID بعد إعادة تحميل الذاكرة، رفض التخزين التالف/المتعارض، وعدم حفظ بيانات حساسة؛ نجح في Analyze |
+| `test/diagnostics_test.dart` (2) | السجل يحتوي العملية ونوع الخطأ فقط ولا يحتوي نص الخطأ أو البيانات الحساسة، وفشل sink لا يوقف التطبيق |
+| `test/app_state_mutation_regression_test.dart` (3) | فشل الكتابة/التحديث واستمرارية النتيجة بعد فشل callback التشخيصي |
+| `test/app_state_connection_regression_test.dart` (2) | فشل قراءة الملف يبقي الجلسة، وفشل signOut يظهر مع حالة retry خاصة |
 | `test/platform_compat_test.dart` (5) | أذونات Android (`POST_NOTIFICATIONS`، `VIBRATE`)، وجود مورد الصوت `notification.wav`، `minSdk` ≥ 21، وجود Windows runner ومعرّف GUID صالح، وجود الحزم في `pubspec` |
 | `supabase/functions/_shared/password_test.ts` (5) | القاعدة الموحدة وعدم انحراف الدالتين |
-| `supabase/tests/edge_password_smoke.mjs` (6) | رفض 5 وقبول 6 و8 عبر الدالتين الفعليتين |
+| `supabase/tests/edge_password_smoke.mjs` (13) | رفض 5 وقبول 6 و8 عبر الدالتين الفعليتين ضد stub محلي، مع default secret/publishable وfallback legacy ورؤوس main-account-settings ورفض secret-only بلا مفتاح مستخدم منخفض الصلاحيات وفحص headers |
+| `supabase/tests/account_manager_update_test.mjs` (51) | Create/Update/Delete، retry العميل بعد فقدان الاستجابة، binding operation ID/resource، تحقق completed، علامات reconciliation، استعادة Auth/profile، فشل الشبكة والاستعادة، الصلاحيات والحالات المختلطة والتزامن؛ كلها ضد stub محلي |
+| `supabase/tests/account_operation_idempotency_test.cjs` (6) | قيود operation binding وRLS في PGlite معزول فقط |
+| `test/stock_review_dialog_test.dart` (4) | عرض تفاصيل الفاتورة وأصنافها وعدم اليقين، ومتطلبات الدليل والقرار؛ لا تغيير مخزون حقيقي |
+| `supabase/tests/invoice_stock_test.cjs` (43) | replay المعزول لـ Migrations المحلية، المراجعة، التسوية الذراتية، الصلاحيات، rollback، fail-closed للبنود غير الصالحة، فصل retry بين المراجعين، وRLS |
+| `supabase/tests/account_operation_claim_test.cjs` (13) | PostgreSQL disposable: atomic claims، fencing، release، binding conflicts، RLS وrace بين completion/reconciliation |
+| `supabase/tests/invoice_stock_concurrency_test.cjs` (4) | PostgreSQL disposable: retries متزامنة، cancellation/delete، choices متعارضة، ومراجعات unknown متزامنة |
 
 إصلاحات الكود المرتبطة:
 
@@ -137,8 +154,15 @@
 - **الإشعار الفاشل كان يضيع بصمت:** عند فشل العرض، بقي المعرّف في مجموعة "المعروف" داخل الذاكرة، فلم يُعَد التحديث التالي المحاولة. الآن يُسحب المعرّف عند الفشل، فيُعاد في التحديث التالي.
 - **رفض إذن Android كان يُعد نجاحاً:** كان الإشعار يُسجَّل كمعروض دون أن يظهر. الآن يُفحص `areNotificationsEnabled` قبل العرض، والإشعار يبقى قابلاً للمحاولة لاحقاً.
 - **منطق الطباعة كان داخل الشاشة ولا يُختبر:** استُخرج إلى `runInvoicePdfAction` بحقن دوال الطباعة والمشاركة، والشاشة تمرّر الاستدعاءات الحقيقية.
+- **أخطاء الثانوية كانت تُبلع:** أضيفت تصنيفات ثابتة بدون نص الأخطاء، وتحذير واضح لفشل signOut، ومعالجة فشل حفظ IDs قبل ادعاء عرض الإشعار؛ `removeChannel` غير المتزامن أصبح داخل `try/catch` صحيح.
 
-فجوة معروفة في الاختبارات الآلية: منطق إعادة المحاولة داخل `AppState._showNativeNotification` مُراجَع بالقراءة فقط، لأن اختباره يحتاج Supabase حقيقياً.
+فجوة معروفة: اختبارات `AppState._showNativeNotification` و`NotificationService` نجحت في Analyze على `6a1cc97`، لكن التحقق الكامل من إعادة المحاولة مع Supabase الحقيقي ما زال ناقصاً. اختبارات `account-manager` الحالية ضد stub ولا تُستبدل به اختبارات JWT/Auth hosted.
+
+## مراجعة المخزون `unknown` — نطاق المصدر والنشر
+
+- الواجهة تعرض رقم الفاتورة والزبون والأصناف والكميات وعدم اليقين، وتطلب دليلاً موثّقاً للتسوية. `keep_unknown` لا يغيّر المخزون، والتسوية المصرح بها تسجّل القرار والمستخدم والوقت ذراتياً مع منع التكرار.
+- اختبارات `invoice_stock_test.cjs` و`stock_review_dialog_test.dart` معزولة ولا تُنفّذ على بيانات إنتاج.
+- `20261230235901_unknown_stock_review.sql` ظاهر في سجل مشروع الاختبار لكنه غير مطبّق على الإنتاج؛ لذلك workflow المراجعة غير منشور حتى تطبيق migration بموافقة والتحقق منه.
 
 ## اختبارات الجهاز (غير منفّذة هنا، مؤجلة وتحتاج جهازاً فعلياً)
 
@@ -179,4 +203,4 @@
 
 ## ملاحظة النشر
 
-APK الذي يبنيه CI موقّع بمفتاح debug. للنشر التجاري يجب إعداد شهادة release خاصة، ولا تُنشر أية مفاتيح خادم مع التطبيق.
+بناء Android Release في `android/app/build.gradle` و`.github/workflows/build.yml` مهيأ للتوقيع بمفاتيح release عبر أسرار GitHub ويفشل إذا غابت، وليس له سلوك افتراضي لإنتاج APK موقّع بـdebug. نجح `apksigner verify` داخل CI على `6a1cc97` قبل رفع الـAPK؛ لم ندعِّ هوية شهادة محددة دون فحص مستقل. لا تُنشر أية مفاتيح خادم مع التطبيق.
