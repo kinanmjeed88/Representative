@@ -42,4 +42,24 @@ void main() {
     expect(app.profile, same(profile));
     expect(app.error, isNotNull);
   });
+
+  test('sign-out failure is visible and has a specific retry state', () async {
+    final app = AppState.instance;
+    addTearDown(() {
+      app.clearError();
+      app.authUser = null;
+      app.profile = null;
+      app.mainProfile = null;
+    });
+
+    // This test intentionally has no Supabase initialization, so the local
+    // client failure models an unavailable Auth service.
+    await app.signOut();
+
+    expect(app.authUser, isNull);
+    expect(app.canRetrySignOut, isTrue);
+    expect(app.error, isNotNull);
+    app.clearError();
+    expect(app.canRetrySignOut, isFalse);
+  });
 }

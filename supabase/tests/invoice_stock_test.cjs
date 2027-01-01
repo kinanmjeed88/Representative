@@ -8,6 +8,11 @@ const SECONDARY = '10000000-0000-4000-8000-000000000002';
 const SECONDARY_ALLOWED = '10000000-0000-4000-8000-000000000003';
 const SECONDARY_CUSTOMER_ONLY = '10000000-0000-4000-8000-000000000004';
 const SECONDARY_ALL = '10000000-0000-4000-8000-000000000005';
+const SECONDARY_VIEW_ORDERS = '10000000-0000-4000-8000-000000000006';
+const SECONDARY_EDIT_ORDERS = '10000000-0000-4000-8000-000000000010';
+const SECONDARY_STATS_ONLY = '10000000-0000-4000-8000-000000000007';
+const SECONDARY_INACTIVE = '10000000-0000-4000-8000-000000000008';
+const SECONDARY_DELETED = '10000000-0000-4000-8000-000000000009';
 let db;
 let sequence = 0;
 const results = [];
@@ -38,6 +43,20 @@ async function expectError(uid, sql, params, pattern) {
   let error;
   try { await asUser(uid, sql, params); } catch (e) { error = e; }
   assert(error, `expected error: ${pattern}`);
+  assert.match(String(error.message), pattern);
+  return error;
+}
+async function expectAnonError(sql, params, pattern) {
+  let error;
+  await db.exec('set role anon');
+  try {
+    await db.query(sql, params);
+  } catch (e) {
+    error = e;
+  } finally {
+    await db.exec('reset role');
+  }
+  assert(error, `expected anonymous call to fail: ${pattern}`);
   assert.match(String(error.message), pattern);
   return error;
 }
@@ -109,7 +128,11 @@ async function main() {
     create publication supabase_realtime;
   `);
   const dir = path.resolve(__dirname, '../migrations');
-  const files = fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort();
+  // This file is a comments-only deprecation notice, not a migration to
+  // replay. The reviewed implementation is 20261230235900.
+  const files = fs.readdirSync(dir)
+    .filter(f => f.endsWith('.sql') && f !== '20261230223000_cancel_order_stock_and_edit_guard.sql')
+    .sort();
   for (const file of files) {
     let sql = fs.readFileSync(path.join(dir, file), 'utf8');
     sql = sql.replace(/create extension if not exists pgcrypto;/g, '');
@@ -124,6 +147,11 @@ async function main() {
     [SECONDARY_ALLOWED, { can_delete_orders: true }],
     [SECONDARY_CUSTOMER_ONLY, { can_delete_customers: true, can_delete_orders: false }],
     [SECONDARY_ALL, { can_delete_customers: true, can_delete_orders: true }],
+    [SECONDARY_VIEW_ORDERS, { can_view_orders: true }],
+    [SECONDARY_EDIT_ORDERS, { can_edit_orders: true }],
+    [SECONDARY_STATS_ONLY, { can_view_stats: true }],
+    [SECONDARY_INACTIVE, { can_view_orders: true }],
+    [SECONDARY_DELETED, { can_view_orders: true }],
   ];
   for (const [uid, permissions] of secondaryProfiles) {
     await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3::jsonb)', [uid, `${uid}@test.invalid`, JSON.stringify({ app_role: 'secondary' })]);
@@ -133,6 +161,14 @@ async function main() {
       [uid, `${uid}@test.invalid`, MAIN, JSON.stringify(permissions)],
     );
   }
+  await db.query(
+    'update public.profiles set is_active=false where id=$1',
+    [SECONDARY_INACTIVE],
+  );
+  await db.query(
+    'update public.profiles set deleted_at=now() where id=$1',
+    [SECONDARY_DELETED],
+  );
   pass('migration replay and isolated profiles');
 
   // New RPC-created invoices record a verified deduction.
@@ -451,6 +487,88 @@ async function main() {
   assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId])).length, 0);
   pass('unknown review exposes invoice/items without changing stock or state');
 
+  // Statistics permission is not invoice/items permission. This regression
+  // test fails if the security-definer RPC is broadened to stats-only users.
+  await expectError(
+    SECONDARY_STATS_ONLY,
+    'select * from public.get_order_stock_review($1::uuid)',
+    [reviewFixture.orderId],
+    /صلاحية عرض تفاصيل المخزون/,
+  );
+  pass('stats-only secondary cannot read invoice review details');
+
+  // A secondary with invoice-read permission may inspect the review, but the
+  // separate reconciliation RPC remains main-account-only.
+  const secondaryReview = await asUser(
+    SECONDARY_VIEW_ORDERS,
+    'select * from public.get_order_stock_review($1::uuid)',
+    [reviewFixture.orderId],
+  );
+  assert.equal(secondaryReview.rows[0].stock_state, 'unknown');
+  assert.equal(secondaryReview.rows[0].items.length, 2);
+  await expectError(
+    SECONDARY_VIEW_ORDERS,
+    'select public.review_order_stock($1::uuid,$2::text,$3::text,$4::text,$5::text)',
+    [reviewFixture.orderId, 'deducted', 'physical_count', 'secondary-count', ''],
+    /فقط الحساب الرئيسي/,
+  );
+  assert.equal(await state(reviewFixture.orderId), 'unknown');
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId])).length, 0);
+  pass('invoice-view secondary can read but cannot reconcile stock');
+
+  // Edit/delete order permissions already imply invoice read access in the
+  // existing RLS policy, so the definer review RPC must not be narrower.
+  for (const uid of [SECONDARY_EDIT_ORDERS, SECONDARY_ALLOWED]) {
+    const permittedReview = await asUser(
+      uid,
+      'select * from public.get_order_stock_review($1::uuid)',
+      [reviewFixture.orderId],
+    );
+    assert.equal(permittedReview.rows[0].stock_state, 'unknown');
+    await expectError(
+      uid,
+      'select public.review_order_stock($1::uuid,$2::text,$3::text,$4::text,$5::text)',
+      [reviewFixture.orderId, 'deducted', 'physical_count', 'secondary-count', ''],
+      /فقط الحساب الرئيسي/,
+    );
+  }
+  pass('edit/delete order permissions retain read access without reconciliation rights');
+
+  await expectError(
+    SECONDARY_INACTIVE,
+    'select * from public.get_order_stock_review($1::uuid)',
+    [reviewFixture.orderId],
+    /صلاحية عرض تفاصيل المخزون/,
+  );
+  await expectError(
+    SECONDARY_DELETED,
+    'select * from public.get_order_stock_review($1::uuid)',
+    [reviewFixture.orderId],
+    /صلاحية عرض تفاصيل المخزون/,
+  );
+  await expectAnonError(
+    'select public.get_order_stock_review($1::uuid)',
+    [reviewFixture.orderId],
+    /permission denied/,
+  );
+  pass('inactive, deleted, and anonymous callers cannot read review details');
+
+  // A row from another store must not become visible through the definer RPC.
+  const foreignOrderId = id();
+  await db.query(
+    `insert into public.orders
+      (id,order_number,customer_name,created_by,status,total,store_id,created_at)
+     overriding system value values($1,$2,'foreign-store-customer',$3,'pending',0,$4,now())`,
+    [foreignOrderId, -700000 - sequence, MAIN, SECONDARY_VIEW_ORDERS],
+  );
+  await expectError(
+    MAIN,
+    'select * from public.get_order_stock_review($1::uuid)',
+    [foreignOrderId],
+    /غير موجودة في هذا المتجر/,
+  );
+  pass('cross-store invoice review is denied without exposing its rows');
+
   await expectError(
     SECONDARY,
     'select public.review_order_stock($1::uuid,$2::text,$3::text,$4::text,$5::text)',
@@ -476,6 +594,45 @@ async function main() {
   pass('keep_unknown records an audited review and identical retry is idempotent');
 
   const resolveSql = 'select public.review_order_stock($1::uuid,$2::text,$3::text,$4::text,$5::text)';
+
+  // Idempotency is scoped to the reviewer. A historical/different reviewer's
+  // identical pending note must remain visible as its own append-only review,
+  // rather than being silently mistaken for this reviewer's retry.
+  const reviewerRetry = await makeFixture({ state: 'unknown', quantities: [1] });
+  const otherReviewer = id();
+  const reviewerOrderNumber = (await rows('select order_number from public.orders where id=$1', [reviewerRetry.orderId]))[0].order_number;
+  await db.query(
+    `insert into public.order_stock_review_log
+      (order_id,order_number,store_id,reviewed_by,review_status,decision,evidence_type,evidence_ref,note,previous_state,new_state,stock_changed)
+     values ($1,$2,$3,$4,'pending','keep_unknown','review_note','shared-note','same note','unknown','unknown',false)`,
+    [reviewerRetry.orderId, reviewerOrderNumber, MAIN, otherReviewer],
+  );
+  await asUser(MAIN, keepUnknownSql, [reviewerRetry.orderId, 'keep_unknown', 'review_note', 'shared-note', 'same note']);
+  const reviewerLogs = await rows('select reviewed_by from public.order_stock_review_log where order_id=$1', [reviewerRetry.orderId]);
+  assert.equal(reviewerLogs.length, 2);
+  assert.deepEqual(new Set(reviewerLogs.map((row) => row.reviewed_by)), new Set([MAIN, otherReviewer]));
+  pass('different reviewers do not collapse into one idempotent keep_unknown audit row');
+
+  // Missing items, lost product links, and cross-store products must never be
+  // "resolved" by a privileged caller. Each failure leaves state/log untouched.
+  const emptyReview = await makeFixture({ state: 'unknown', quantities: [] });
+  await expectError(MAIN, resolveSql, [emptyReview.orderId, 'deducted', 'physical_count', 'empty-items', ''], /بنود الفاتورة/);
+  assert.equal(await state(emptyReview.orderId), 'unknown');
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [emptyReview.orderId])).length, 0);
+
+  const lostLinkReview = await makeFixture({ state: 'unknown', quantities: [2] });
+  await db.query('update public.order_items set product_id=null where order_id=$1', [lostLinkReview.orderId]);
+  await expectError(MAIN, resolveSql, [lostLinkReview.orderId, 'deducted', 'physical_count', 'lost-link', ''], /بنود الفاتورة/);
+  assert.equal(await state(lostLinkReview.orderId), 'unknown');
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [lostLinkReview.orderId])).length, 0);
+
+  const foreignProductReview = await makeFixture({ state: 'unknown', quantities: [2] });
+  await db.query('update public.products set store_id=$2 where id=$1', [foreignProductReview.productIds[0], SECONDARY]);
+  await expectError(MAIN, resolveSql, [foreignProductReview.orderId, 'deducted', 'physical_count', 'foreign-product', ''], /بنود الفاتورة/);
+  assert.equal(await state(foreignProductReview.orderId), 'unknown');
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [foreignProductReview.orderId])).length, 0);
+  pass('empty, unlinked, and cross-store items fail closed without review writes');
+
   await asUser(MAIN, resolveSql, [reviewFixture.orderId, 'deducted', 'physical_count', 'count-sheet-1', 'verified physical count']);
   assert.equal(await state(reviewFixture.orderId), 'deducted');
   assert.deepEqual(await Promise.all(reviewFixture.productIds.map(stock)), reviewStockBefore);
@@ -485,6 +642,11 @@ async function main() {
   assert.equal(reviewLogs[1].previous_state, 'unknown');
   assert.equal(reviewLogs[1].new_state, 'deducted');
   assert.equal(reviewLogs[1].reviewed_by, MAIN);
+  // Repeating the exact resolved request is safe and does not append a second
+  // resolution or move stock; a different decision remains forbidden.
+  await asUser(MAIN, resolveSql, [reviewFixture.orderId, 'deducted', 'physical_count', 'count-sheet-1', 'verified physical count']);
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId])).length, 2);
+  assert.deepEqual(await Promise.all(reviewFixture.productIds.map(stock)), reviewStockBefore);
   await expectError(MAIN, resolveSql, [reviewFixture.orderId, 'not_deducted', 'documented_review', 'second-decision', ''], /مسبقاً/);
   assert.equal(await state(reviewFixture.orderId), 'deducted');
   assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId])).length, 2);
@@ -552,6 +714,39 @@ async function main() {
   assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [atomicReview.orderId])).length, 0);
   pass('mid-reconciliation failure rolls back state and audit writes completely');
 
+  // Fail before the state write as well: neither the audit row nor a partial
+  // provenance decision may survive the failed transaction.
+  const atomicStateFailure = await makeFixture({ state: 'unknown', quantities: [2] });
+  const atomicStateStock = await stock(atomicStateFailure.productIds[0]);
+  await db.query(`
+    create or replace function public.fail_unknown_state_update_test() returns trigger
+    language plpgsql as $fn$
+    begin
+      if old.order_id = '${atomicStateFailure.orderId}'::uuid then
+        raise exception 'forced state update failure';
+      end if;
+      return new;
+    end;
+    $fn$
+  `);
+  await db.query(`
+    create trigger fail_unknown_state_update_test
+    before update on public.order_stock_states
+    for each row execute function public.fail_unknown_state_update_test()
+  `);
+  await expectError(
+    MAIN,
+    resolveSql,
+    [atomicStateFailure.orderId, 'deducted', 'physical_count', 'state-failure', ''],
+    /forced state update failure/,
+  );
+  await db.query('drop trigger fail_unknown_state_update_test on public.order_stock_states');
+  await db.query('drop function public.fail_unknown_state_update_test()');
+  assert.equal(await state(atomicStateFailure.orderId), 'unknown');
+  assert.equal(await stock(atomicStateFailure.productIds[0]), atomicStateStock);
+  assert.equal((await rows('select * from public.order_stock_review_log where order_id=$1', [atomicStateFailure.orderId])).length, 0);
+  pass('failure before state update leaves no partial review or stock change');
+
   // The audit trail is append-only even for the database owner.
   await assert.rejects(
     db.query('update public.order_stock_review_log set note=$1 where order_id=$2', ['changed', reviewFixture.orderId]),
@@ -600,6 +795,31 @@ async function main() {
   assert.equal(privileges.order_update, false);
   assert.equal(privileges.item_delete, false);
   pass('RLS and grants keep metadata/internal helpers private and deletes RPC-only');
+
+  // Prove the deny-API policy itself, not merely missing table grants. Grant
+  // DML only inside this disposable database, verify API rows stay invisible
+  // and writes are rejected/no-op, then restore the least-privilege grants.
+  await db.query('grant select, insert, update, delete on public.order_stock_review_log to authenticated');
+  try {
+    const apiVisible = await asUser(MAIN, 'select * from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId]);
+    assert.equal(apiVisible.rows.length, 0);
+    await expectError(
+      MAIN,
+      `insert into public.order_stock_review_log
+        (order_id,order_number,store_id,reviewed_by,review_status,decision,previous_state,new_state)
+       values ($1,$2,$3,$4,'pending','keep_unknown','unknown','unknown')`,
+      [reviewFixture.orderId, reviewOrderNumber, MAIN, MAIN],
+      /row-level security/,
+    );
+    await asUser(MAIN, 'update public.order_stock_review_log set note=$1 where order_id=$2', ['api-change', reviewFixture.orderId]);
+    await asUser(MAIN, 'delete from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId]);
+    const afterApiWrites = await rows('select note from public.order_stock_review_log where order_id=$1', [reviewFixture.orderId]);
+    assert.equal(afterApiWrites.length, 2);
+    assert(afterApiWrites.every((row) => row.note !== 'api-change'));
+  } finally {
+    await db.query('revoke all on public.order_stock_review_log from authenticated');
+  }
+  pass('deny-API RLS blocks select/insert/update/delete even with temporary grants');
 
   fs.writeFileSync('/tmp/representative-invoice-stock-results.json', JSON.stringify(results, null, 2));
   console.log(`ALL ${results.length} INVOICE STOCK TESTS PASSED`);

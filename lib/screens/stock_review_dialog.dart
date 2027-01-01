@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart' show errorText;
+import '../diagnostics.dart';
 import '../models.dart';
 import '../utils.dart';
 
@@ -76,6 +77,7 @@ class _StockReviewDialogState extends State<StockReviewDialog> {
         note: _noteController.text.trim(),
       );
     } catch (e) {
+      logAppError('order.stock-review-confirm', e);
       error = errorText(e);
     }
     if (!mounted) return;

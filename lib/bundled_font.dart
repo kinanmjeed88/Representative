@@ -2,6 +2,8 @@ import 'dart:io' as io;
 
 import 'package:flutter/services.dart';
 
+import 'diagnostics.dart';
+
 /// Returns the font's location in a Windows runner bundle. The executable is
 /// next to `data/flutter_assets`, so this path also works when the runner is
 /// launched from a different working directory.
@@ -46,6 +48,7 @@ Future<ByteData> loadBundledFont(String assetPath) async {
   try {
     return await rootBundle.load(assetPath);
   } catch (assetError) {
+    logAppError('font.asset-load', assetError);
     if (!io.Platform.isWindows) rethrow;
 
     final fallbackPath = windowsBundledAssetPath(
@@ -55,7 +58,8 @@ Future<ByteData> loadBundledFont(String assetPath) async {
     try {
       final bytes = await io.File(fallbackPath).readAsBytes();
       return ByteData.sublistView(bytes);
-    } catch (_) {
+    } catch (e) {
+      logAppError('font.fallback-load', e);
       throw StateError(
         'تعذر تحميل الخط المضمّن: $assetPath. $assetError',
       );

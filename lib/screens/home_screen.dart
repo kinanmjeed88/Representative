@@ -4,6 +4,7 @@ import '../app_navigation.dart';
 import '../app_state.dart';
 import '../app_theme.dart';
 import '../config.dart';
+import '../diagnostics.dart';
 import '../models.dart';
 import '../navigation.dart';
 import '../quick_actions.dart';
@@ -19,6 +20,16 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _topItemsOpen = false;
+
+  Future<void> _refresh() async {
+    try {
+      await AppState.instance.refreshAll();
+    } catch (e) {
+      // RefreshIndicator must complete even if an unexpected refresh path
+      // throws; AppState still retains its own user-facing error where possible.
+      logAppError('home.refresh', e);
+    }
+  }
 
   void _openQuickAction(QuickAddAction action) {
     const routes = <QuickAddAction, String>{
@@ -101,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     )
                   : null,
           body: RefreshIndicator(
-            onRefresh: app.refreshAll,
+            onRefresh: _refresh,
             child: ListView(
               padding: const EdgeInsets.all(12),
               children: <Widget>[

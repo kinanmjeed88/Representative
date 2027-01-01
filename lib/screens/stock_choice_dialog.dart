@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart' show errorText;
+import '../diagnostics.dart';
 
 typedef StockChoiceConfirm = Future<String?> Function(bool restoreStock);
 
@@ -44,6 +45,7 @@ class _StockChoiceDialogState extends State<StockChoiceDialog> {
     try {
       error = await widget.onConfirm(restoreStock);
     } catch (e) {
+      logAppError('order.stock-choice', e);
       error = errorText(e);
     }
     if (!mounted) return;

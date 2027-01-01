@@ -21,6 +21,17 @@ void main() {
     expect(error, isNull);
   });
 
+  test('a refresh diagnostic failure does not change a committed result',
+      () async {
+    final error = await runStoreMutation(
+      mutation: () async {},
+      refresh: () async {},
+      onRefreshError: (_) => throw StateError('diagnostic failed'),
+    );
+
+    expect(error, isNull);
+  });
+
   test('a mutation failure is returned and does not trigger a refresh',
       () async {
     var refreshStarted = false;

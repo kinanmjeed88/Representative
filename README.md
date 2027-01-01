@@ -58,70 +58,74 @@ flutter build windows --release
 
 ### Migrations
 
-تُطبّق الملفات بالترتيب:
+كان آخر سجل تاريخي لـ `list_migrations` على المشروع البعيد `qeejpdijhksxkmtzpbdj` يعيد **13 معرّفاً**، لكن لم تُجرَ قراءة قراءة-only جديدة لهذا المشروع في هذه الجولة. لذلك لا تُستخدم الأسماء أدناه كإثبات حالي للتطبيق أو مطابقة النص؛ حالة النشر تحتاج قراءة وتحققاً منفصلين بموافقة:
 
-أسماء الملفات تطابق معرّف الإصدار في `supabase_migrations.schema_migrations` على الخادم، فيمكن مقارنتها مباشرة:
+| الملف المحلي | الحالة الموثقة في هذه الجولة |
+|---|---|
+| migrations الأقدم في السجل التاريخي | لم يُعاد التحقق منها على المشروع البعيد في هذه الجولة |
+| `20261230223000_cancel_order_stock_and_edit_guard.sql` | **إشعار إهمال فقط — لا تُطبَّق** |
+| `20261230235900_invoice_stock_choice_and_state.sql` | مصدر محلي؛ حالة النشر البعيد غير مُتحقَّق منها هنا |
+| `20261230235901_unknown_stock_review.sql` | مصدر محلي؛ لا يُطبَّق دون موافقة صريحة وتحقيق لاحق |
+| `20261230240000_account_operation_idempotency.sql` | مصدر محلي؛ ظهر في سجل مشروع الاختبار تحت `20270101160236`، ولا يُطبَّق على الإنتاج في هذه المراجعة |
 
-1. `supabase/migrations/20261228203314_supermarket_schema.sql` (مطبّق سابقاً؛ النص مطابق للسجل البعيد)
-2. `supabase/migrations/20261229053224_supermarket_app_refinements.sql` (مطبّق سابقاً؛ النص مطابق للسجل البعيد)
-3. `supabase/migrations/20261229084555_supermarket_security_and_transactions.sql`
-4. `supabase/migrations/20261229085059_supermarket_hardening.sql`
-5. `supabase/migrations/20261229085141_supermarket_privileges.sql`
-6. `supabase/migrations/20261229090221_supermarket_service_role_privileges.sql`
-7. `supabase/migrations/20261229100552_single_main_account_20261229.sql`
-8. `supabase/migrations/20261229114730_store_preferences_and_signup_guard_20261229.sql`
-9. `supabase/migrations/20261229215145_customer_invoice_management_20261229.sql`
-10. `supabase/migrations/20261230110157_customer_autocomplete_identity_20261230.sql`
-11. `supabase/migrations/20261230161533_20261230110158_secure_parent_profile.sql`
-12. `supabase/migrations/20261230173407_revoke_destructive_table_privileges.sql`
-13. `supabase/migrations/20261230223000_cancel_order_stock_and_edit_guard.sql` — إشعار فقط؛ لا تُطبَّق نسخته القديمة.
-14. `supabase/migrations/20261230235900_invoice_stock_choice_and_state.sql` — مسودة معزولة لحالة المخزون وخيار الحذف الصريح؛ لم تُطبَّق على المشروع البعيد.
+لا تُعاد تشغيل Migrations المطبّقة ولا تُحذف بيانات تجارية لمعالجة الأخطاء. وجود معرّف في السجل البعيد لا يثبت مطابقة المحتوى، لذلك لا ندعّي مطابقة نصية غير مختبرة.
 
-الملفات تعالج عزل المتاجر، دوال RPC، RLS، Realtime، منح صلاحيات API، وإنشاء الملفات الرئيسية للمستخدمين القدامى. الملف الخامس يطبّق قفل الحساب الرئيسي العالمي بمؤشر فريد partial، ويمنع writes المباشرة على `profiles` من دور `authenticated`، ويحول أي مكرر main إلى ثانوي تابع لأقدم حساب رئيسي مع نقل بياناته. طُبّق migration `single_main_account_20261229` على مشروع `qeejpdijhksxkmtzpbdj`.
+قفل الحساب الرئيسي العالمي وقواعد `profiles` المرتبطة به موجودان في `20261229100552_single_main_account_20261229.sql`، وإعدادات `prices_enabled` و`main_account_exists` و`set_prices_enabled` في `20261229114730_store_preferences_and_signup_guard_20261229.sql`.
 
-الملف السادس إضافة آمنة فقط: يضيف `prices_enabled` الافتراضي، ويتيح RPC غير حساس `main_account_exists` لقفل شاشة إنشاء رئيسي ثانٍ، وRPC `set_prices_enabled` للحساب الرئيسي فقط. لم يُعد تشغيل Migrations القديمة ولا حُذفت بيانات تجارية.
+### مراجعة الفواتير ذات المخزون `unknown`
+
+واجهة المراجعة في المصدر تعرض رقم الفاتورة والزبون وأصنافها وكمياتها مع عدم اليقين صراحةً. يفتح الحساب الرئيسي فقط صفحة المراجعة، ولا تُعدّل المراجعة أو إعادة حساب المخزون المخزون تلقائياً. التسوية تتطلب دليلاً موثّقاً وتسجّل القرار والمستخدم والوقت في سجل تدقيق ذراتي مع منع التكرار؛ إذا كان الدليل غير كافٍ يبقى `unknown`.
+
+**حالة النشر:** الكود و`20261230235901_unknown_stock_review.sql` والاختبارات المعزولة موجودان في المصدر، لكن لا نعتبر الـRPCs الخاصة بالمراجعة متاحة على المشروع البعيد قبل تطبيق هذا الـmigration بموافقة وقراءة تحقق لاحقة. لا تُحسب هذه الواجهة كنشر إنتاجي مكتمل.
 
 ### حساب ثانوي
 
 يُنشأ حساب ثانوي من شاشة **الحسابات الثانوية** باستخدام بريد وكلمة مرور (6 أحرف على الأقل، وهي القاعدة نفسها في التطبيق والدالتين). تستدعي الواجهة Edge Function باسم `account-manager`، والتي:
 
 - تتحقق من JWT المستخدم وتتطلب حساباً رئيسياً نشطاً.
-- تستخدم `SUPABASE_SERVICE_ROLE_KEY` (أو البديل `ACCOUNT_MANAGER_SERVICE_KEY`) فقط داخل بيئة Function على الخادم.
-- تنشئ مستخدماً في Auth ثم الملف الشخصي المرتبط بالحساب الرئيسي.
-- تنفّذ التعديل والحذف بعد التحقق من أن الهدف تابع للحساب الرئيسي نفسه.
+- تقرأ `SUPABASE_SECRET_KEYS` وتستخدم مفتاح `default` الحالي داخل بيئة Function فقط؛ عند توافر `SUPABASE_PUBLISHABLE_KEYS` تستخدم مفتاح `default` للتحقق من user JWT، مع fallback للـ`SUPABASE_ANON_KEY` ثم `SUPABASE_SERVICE_ROLE_KEY` أو `ACCOUNT_MANAGER_SERVICE_KEY` خلال Migration. لا يستخدم مفتاح `sb_secret_` للتحقق من هوية المستخدم، ويفشل الإعداد إذا لم يتوفر أي من هذه المفاتيح.
+- تنشئ مستخدماً في Auth ثم الملف الشخصي المرتبط بالحساب الرئيسي، وتنظّف مستخدم Auth إذا فشل إنشاء الملف مع إظهار نتيجة التنظيف.
+- يرسل العميل `operationId` ثابتاً ويحفظه للمؤقت قبل الطلب؛ يربط الخادم العملية بـcaller وhash الطلب وresource ID، ويستخدم الـUUID نفسه لـCreate مع تحقق fresh من Auth/Profile. التخزين التالف أو المتعارض يوقف الطلب بدلاً من توليد معرّف جديد. جدول `account_operations` مطبّق على مشروع الاختبار فقط، وغير مطبّق على الإنتاج؛ لذلك الدالة الجديدة تفشل مغلقاً قبل أي كتابة إذا تعذّر binding.
+- تنفّذ التعديل والحذف بعد التحقق من أن الهدف ثانوي ويتبع للحساب الرئيسي نفسه؛ لا تقبل حقول `role` أو `parent_id` من العميل لتغيير الهوية.
+- عند تحديث البريد تفصل تغيير كلمة المرور عن عملية استعادة البريد. إذا فشل تحديث `profiles` بعد نجاح Auth، تعيد البريد السابق عند الإمكان، وتسجّل `operationId` وحالة الاستعادة بدون بريد أو كلمة مرور في السجلات. إعادة نفس الطلب تكمل الحالة الجزئية أو تكون عديمة الأثر عند اكتمالها. سجل `completed` يجب أن يحمل `verified:true` بلا علامة reconciliation؛ والحالات الغامضة في Create/Delete تحفظ `manual_reconciliation_required` ولا تُعاد أعمى.
 
-عند النشر اليدوي يلزم ضبط `SUPABASE_SERVICE_ROLE_KEY` في Supabase Edge Function Secrets (أو البديل `ACCOUNT_MANAGER_SERVICE_KEY`). لا تضع قيمته في `lib/` أو Git. كود الدالة في `supabase/functions/account-manager/index.ts`.
+ترسل `account-manager` مفتاح `sb_secret_` في `apikey` فقط للعمليات الإدارية لأنه ليس JWT، ولا تستخدمه في `Authorization` ولا للتحقق من user JWT؛ وتحتفظ بـBearer للمستخدم أو للـlegacy service-role فقط حسب الحالة. يبقى `verify_jwt=true` للنداءات من العميل التي تحمل user JWT. عند النشر اليدوي يلزم وجود مفتاح publishable/anon أو legacy للتحقق من المستخدم؛ لا يلزم Custom secret ولا تضع أي قيمة في `lib/` أو Git. كود الدالة في `supabase/functions/account-manager/index.ts`.
+
+**نشر الاختبار `hfqpmqvoowauesnwqgcn` فقط:** بعد preflight والموافقة الصريحة، نُشرت نسخة minified مولّدة من `supabase/functions/account-manager/index.ts` بعد نجاح الاختبارات عليها، مع `verify_jwt=true` وبدون migrations. read-back metadata أعاد `ACTIVE` v1 ومعرّف `fd1dc370-ce11-437f-a8d5-f849e9389029`، لكن `get_edge_function` truncated body في الوسط، لذا لم تكتمل مقارنة byte الكاملة. اختبار hosted Auth/Profiles/RLS ما زال معلّقاً؛ لم أطبّق أي migration جديدة في هذه الجولة ولم تُلمس `qeejpdijhksxkmtzpbdj`.
+
+**حالة نشر Edge Functions عند هذه المراجعة:** على مشروع الاختبار `main-account-settings` و`account-manager` كلتاهما `ACTIVE` الإصدار `1` و`verify_jwt=true`. read-back metadata نجح، لكن مقارنة body الكاملة واختبار hosted Auth/Profiles/RLS لم يكتملا. مشروع الإنتاج `qeejpdijhksxkmtzpbdj` لم يتغير؛ لا ندعّي إصلاح الإنتاج.
 
 ### سلوك الجلسات
 
 - تسجيل الخروج من أحد الأجهزة لا يبدّل هوية جهاز آخر؛ كل جهاز يحتفظ بجلسة Auth الخاصة به.
 - إعادة قراءة الملف عند كل تحديث تكشف إيقاف الحساب أو حذفه حتى لو بقي JWT قديماً.
 - RLS تمنع الوصول إلى بيانات متجر آخر أو مواد غير مملوكة، وتمنع الحساب الثانوي من إدارة الحسابات أو قراءة إشعارات المتجر الرئيسي.
+- الأخطاء الثانوية تُسجَّل عبر `lib/diagnostics.dart` باسم عملية ثابت ونوع خطأ فقط، دون نص الخطأ أو رسائل الطلب أو البريد أو الرموز. إذا فشل إنهاء الجلسة على الخادم يظهر تحذير بدل إخفاء الفشل؛ وفشل تحديث جلسة الحساب بعد حفظ بياناته يبقى تحذيرًا مستقلًا ولا يُعاد به تنفيذ الكتابة.
 
 ## التحقق
 
-ما يُنفَّذ فعلياً في `.github/workflows/build.yml` (job Analyze):
+### ما نُفّذ فعلياً
 
-- `flutter test` لكل ملفات `test/` (منها `test/models_test.dart`، و`test/invoice_pdf_test.dart` الذي يولّد PDF فعلياً بخط Amiri المضمّن، و`test/ui_test.dart` لزر الرجوع وأحجام الإحصائيات).
-- `flutter analyze` بدون `--no-fatal-*` ولا أي أعلام تخفي النتائج.
-- `deno test --allow-read supabase/functions/_shared/password_test.ts` لقاعدة كلمة المرور (6 أحرف).
-- `deno check` لدالتي Edge `account-manager` و`main-account-settings`.
+- **التاريخ فقط:** تشغيل CI `53022102199` (push) و`53022107979` (pull request) على Commit `7836928`: نجحت jobs Analyze وPostgres وAndroid APK وWindows. Analyze نفّذ `flutter test` و`flutter analyze` واختبارات Deno، ونجح بناء Android Release وWindows Release. هذا التشغيل يسبق diff الحالي، لذا لا يُستخدم كدليل على CI النهائية له.
+- **الحالة المحلية الحالية (شجرة عمل غير committed، HEAD `2ecf144`):** `deno check` للدالتين نجح؛ `password_test.ts` نجح 5/5؛ `edge_password_smoke.mjs` نجح 13/13 ضد stub (بما فيه default secret/publishable، fallback legacy، رؤوس main-account-settings، ورفض secret-only بلا مفتاح مستخدم منخفض الصلاحيات)؛ و`account_manager_update_test.mjs` نجح **51 سيناريو** إضافة إلى فحص عدم ظهور كلمات المرور في السجلات (إجمالي 52 سطر `PASS`). نجح أيضاً `test:account-operations` (**6 فحوص PGlite**) لجدول `account_operations`؛ هذه نتائج معزولة وليست تطبيقاً على Supabase.
+- على PGlite نجحت سابقاً اختبارات `test:current-main-id` و`test:invoice-stock` (**43/43**). وفي جولة PostgreSQL 17.12 المعزولة الحالية نجح **13/13** لـclaims، و**6/6** لقيود idempotency، و**43/43** للمخزون، و**4/4** للتزامن، مع assertions لـ`current_main_id`؛ ونجح PostgREST المعزول السابق 6/6. replay يستبعد صراحة ملف المنع `20261230223000`. هذه قواعد disposable محلية وليست اتصالاً بمشروع Supabase أو دليلاً على نشرها.
+- أضيفت اختبارات `test/account_manager_response_test.dart` و`test/account_operation_test.dart` و`test/diagnostics_test.dart` و`test/app_state_mutation_regression_test.dart` و`test/app_state_connection_regression_test.dart` وحالات فشل حفظ الإشعارات وتزامنها إلى `flutter test`؛ **لم تُنفَّذ محلياً** لعدم توفر Flutter/Dart، وتحتاج Analyze في CI بعد نشر diff.
+- اختبارات `test/stock_review_dialog_test.dart` و`test/order_delete_dialog_test.dart` واختبارات الـresponse/operation جديدة في diff الحالي؛ لم تُنفَّذ محلياً لعدم توفر Flutter/Dart، ولا يوجد حالياً تشغيل CI يثبتها.
 
-يجري job مستقل باسم `database` اختبارات PGlite (`current_main_id_rls_test.cjs` و`invoice_stock_test.cjs`) ثم اختبارات التزامن على PostgreSQL 17 حقيقية في قاعدة disposable. اختبارات التزامن تستخدم اتصالين منفصلين وتتحقق من التكرار المتزامن وحالة الإلغاء مقابل الحذف وخياري المخزون المتعارضين.
+### ما لا يثبته أي اختبار آلي في المستودع
 
-ما لا يثبته أي اختبار آلي في المستودع:
-
-- لا يثبت PGlite ولا قاعدة PostgreSQL المعزولة سلوك JWT أو RLS أو migration على مشروع Supabase الفعلي؛ يلزم تحقق منفصل قبل أي نشر بعيد.
-- اختبار التسجيل الثانوي عن بُعد: `supabase/tests/edge_password_smoke.mjs` يعمل على stub محلي ولا يتصل بالإنتاج.
-- الصوت والطباعة والإشعارات على جهاز فعلي: غير مختبرة آلياً، وإجراءاتها في `docs/FIELD_TESTS.md`.
+- `edge_password_smoke.mjs` و`account_manager_update_test.mjs` يعملان على stub محلي بمفاتيح وبيانات تجريبية؛ لا يثبتان JWT حقيقياً أو Auth حقيقياً أو سلوك المشروع البعيد. اختبارات Auth/الحسابات عبر حسابين حقيقيين تبقى مقيدة بموافقة صريحة ولم تُنفّذ.
+- PGlite وPostgreSQL المعزولان لا يثبتان تطبيق migration أو RLS على مشروع Supabase الفعلي. قراءة `list_migrations` قراءة-only ولا تعني تطبيق `20261230235901` أو `20261230240000` على الإنتاج. على مشروع الاختبار `hfqpmqvoowauesnwqgcn` فقط، أكدت القراءة **15 إدخالاً**، وخدمات Auth/DB/REST `ACTIVE_HEALTHY`، ووجود `account_operations`، و`main-account-settings` و`account-manager` `ACTIVE` v1؛ هذا لا يكمل مطابقة body الكاملة أو اختبارات Auth/Profiles/RLS.
+- الصوت والطباعة والإشعارات على جهاز فعلي غير مختبرة؛ إجراءاتها وحالاتها "لم يُنفَّذ" في `docs/FIELD_TESTS.md`.
+- نجاح بناء APK لا يثبت صحة السلوك. لم أتحقق تشفيرياً من شهادة APK لأن تنزيل ملف artifact من blob host تعذّر في هذه البيئة؛ بيانات artifact وحدها لا تكفي لذلك.
 
 ## GitHub Actions
 
 `.github/workflows/build.yml` يشغّل على push وpull request وmanual dispatch:
 
-- Analyze: `flutter pub get`، `flutter test`، `flutter analyze` بدون أعلام تخفي الأخطاء، ثم `deno test --allow-read supabase/functions/_shared/password_test.ts` و`deno check` لدوال Edge.
+- Analyze: `flutter pub get`، `flutter test`، `flutter analyze` بدون أعلام تخفي الأخطاء، ثم `deno test --allow-read supabase/functions/_shared/password_test.ts`، و`edge_password_smoke.mjs`، و`account_manager_update_test.mjs`، و`deno check` لدوال Edge.
 - Database: اختبارات PGlite وPostgreSQL 17 disposable واختبارات التزامن، بدون الاتصال بمشروع Supabase.
 - Android: `flutter build apk --release` وارتفاع artifact باسم `android-apk`.
 - Windows على `windows-2022`: `flutter build windows --release` وارتفاع artifact باسم `windows-build`.
 
-بعد اكتمال المهمة تظهر artifacts في صفحة Actions. APK الذي ينتجه CI موقّع بشهادة release عبر أسرار GitHub Actions الأربعة: `KEYSTORE_BASE64` (ملف `.p12` بصيغة base64 سطر واحد) و`KEYSTORE_STORE_PASSWORD` و`KEYSTORE_KEY_ALIAS` و`KEYSTORE_KEY_PASSWORD`. يُفك ترميز الملف في `$RUNNER_TEMP` أثناء البناء فقط ثم يُحذف، ولا يُكتب أي سر في المستودع.
+بعد اكتمال المهمة تظهر artifacts في صفحة Actions. بناء Android Release مهيأ ليتطلب أسرار GitHub Actions الأربعة: `KEYSTORE_BASE64` (ملف `.p12` بصيغة base64 سطر واحد) و`KEYSTORE_STORE_PASSWORD` و`KEYSTORE_KEY_ALIAS` و`KEYSTORE_KEY_PASSWORD`؛ ويفشل إذا غابت بدلاً من السقوط تلقائياً إلى توقيع debug. يُفك ترميز الملف في `$RUNNER_TEMP` أثناء البناء فقط ثم يُحذف، ولا يُكتب أي سر في المستودع. نجاح بناء CI يثبت اكتمال الخطوة المهيأة، ولا ندعّي التحقق التشفيري من هوية الشهادة دون فحص ملف الـartifact.

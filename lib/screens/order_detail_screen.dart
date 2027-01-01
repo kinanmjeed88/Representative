@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import '../app_navigation.dart';
 import '../app_state.dart';
 import '../config.dart';
+import '../diagnostics.dart';
 import '../invoice_actions.dart';
 import '../invoice_pdf.dart';
 import '../models.dart';
@@ -41,7 +42,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Future<void> _loadStockReview() async {
     final app = AppState.instance;
-    if (!app.isMain && !app.can(kPermViewOrders) && !app.can(kPermViewStats)) {
+    // The RPC returns customer and item details. Follow the same order-read
+    // permissions as the orders RLS policy; stats-only access is not enough.
+    if (!app.canAccessOrders) {
       return;
     }
     setState(() => _stockReviewError = null);
@@ -49,6 +52,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       final review = await app.orderStockReview(widget.order.id);
       if (mounted) setState(() => _stockReview = review);
     } catch (e) {
+      logAppError('order.detail', e);
       if (mounted) setState(() => _stockReviewError = errorText(e));
     }
   }
@@ -59,6 +63,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       try {
         review = await AppState.instance.orderStockReview(widget.order.id);
       } catch (e) {
+        logAppError('order.detail', e);
         if (mounted) {
           setState(() => _stockReviewError = errorText(e));
         }
@@ -96,6 +101,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         });
       }
     } catch (e) {
+      logAppError('order.detail', e);
       if (mounted) setState(() => _loadError = errorText(e));
     } finally {
       if (mounted) setState(() => _loading = false);

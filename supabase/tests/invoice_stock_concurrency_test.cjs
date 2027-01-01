@@ -47,7 +47,10 @@ async function main() {
     `);
 
     const migrationDir = path.resolve(__dirname, '../migrations');
-    const files = fs.readdirSync(migrationDir).filter((file) => file.endsWith('.sql')).sort();
+    // Never replay the comments-only deprecation notice as a migration.
+    const files = fs.readdirSync(migrationDir)
+      .filter((file) => file.endsWith('.sql') && file !== '20261230223000_cancel_order_stock_and_edit_guard.sql')
+      .sort();
     for (const file of files) {
       const sql = fs.readFileSync(path.join(migrationDir, file), 'utf8');
       try {

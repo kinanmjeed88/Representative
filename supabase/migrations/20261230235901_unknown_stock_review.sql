@@ -91,10 +91,14 @@ declare
   v_order public.orders%rowtype;
   v_state text;
 begin
+  -- Statistics permission does not include permission to read invoices or
+  -- their item rows. Do not broaden this security-definer RPC to stats-only
+  -- secondary accounts: the response contains customer and item details.
   if v_store is null or not (
     public.current_is_main()
     or public.current_has_permission('can_view_orders')
-    or public.current_has_permission('can_view_stats')
+    or public.current_has_permission('can_edit_orders')
+    or public.current_has_permission('can_delete_orders')
   ) then
     raise exception 'لا تملك صلاحية عرض تفاصيل المخزون' using errcode = '42501';
   end if;
@@ -177,6 +181,7 @@ declare
   v_store uuid := public.current_main_id();
   v_order public.orders%rowtype;
   v_state text;
+  v_latest_review public.order_stock_review_log%rowtype;
   v_decision text := btrim(coalesce(p_decision, ''));
   v_evidence_type text := nullif(btrim(coalesce(p_evidence_type, '')), '');
   v_evidence_ref text := nullif(btrim(coalesce(p_evidence_ref, '')), '');
@@ -222,26 +227,58 @@ begin
 
   -- A resolved audit decision is permanent even if another privileged path
   -- subsequently changes the current state through the normal state machine.
+  -- Repeating the exact same resolution is an idempotent no-op; a different
+  -- decision/evidence payload is rejected rather than rewriting the audit.
+  -- The reviewer is part of retry identity: another reviewer can never hide
+  -- behind an earlier reviewer's identical audit row.
   if v_state <> 'unknown' or exists (
     select 1 from public.order_stock_review_log l
     where l.order_id = p_order_id and l.review_status = 'resolved'
   ) then
+    select * into v_latest_review
+    from public.order_stock_review_log l
+    where l.order_id = p_order_id and l.review_status = 'resolved'
+    order by l.reviewed_at desc, l.id desc
+    limit 1;
+    if v_state = v_decision
+       and v_latest_review.id is not null
+       and v_latest_review.reviewed_by = v_uid
+       and v_latest_review.decision = v_decision
+       and v_latest_review.evidence_type is not distinct from v_evidence_type
+       and v_latest_review.evidence_ref is not distinct from v_evidence_ref
+       and v_latest_review.note = v_note then
+      return;
+    end if;
     raise exception 'تمت تسوية حالة مخزون هذه الفاتورة مسبقاً';
   end if;
 
-  if exists (
+  if not exists (
     select 1 from public.order_items oi
+    where oi.order_id = p_order_id and oi.store_id = v_order.store_id
+  ) or exists (
+    select 1
+    from public.order_items oi
+    left join public.products p on p.id = oi.product_id
     where oi.order_id = p_order_id
-      and (oi.store_id is distinct from v_order.store_id or oi.product_id is null)
+      and (
+        oi.store_id is distinct from v_order.store_id
+        or oi.product_id is null
+        or oi.quantity is null
+        or oi.quantity <= 0
+        or p.id is null
+        or p.store_id is distinct from v_order.store_id
+      )
   ) then
-    raise exception 'بنود الفاتورة غير مكتملة أو لا تنتمي إلى المتجر؛ تبقى الحالة unknown';
+    raise exception 'بنود الفاتورة غير مكتملة أو غير صالحة؛ تبقى الحالة unknown';
   end if;
 
   if v_decision = 'keep_unknown' then
-    -- Do not create duplicate audit rows for an identical repeated request.
+    -- Do not create duplicate rows for this reviewer's identical retry. A
+    -- different reviewer's identical note is a distinct append-only review.
     if exists (
       select 1 from public.order_stock_review_log l
       where l.order_id = p_order_id
+        and l.reviewed_by = v_uid
         and l.decision = 'keep_unknown'
         and l.evidence_type is not distinct from v_evidence_type
         and l.evidence_ref is not distinct from v_evidence_ref

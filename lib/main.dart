@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -5,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_state.dart';
 import 'app_theme.dart';
 import 'config.dart';
+import 'diagnostics.dart';
 import 'models.dart';
 import 'navigation.dart';
 import 'screens/accounts_screen.dart';
@@ -17,6 +20,20 @@ import 'screens/order_detail_screen.dart';
 import 'screens/orders_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/settings_screen.dart';
+
+void _runBackground(Future<void> Function() action, String operation) {
+  Future<void> run() async {
+    try {
+      await action();
+    } catch (e) {
+      // Background work must not become an unhandled async error. The sink
+      // records only the fixed operation and runtime type, never user data.
+      logAppError(operation, e);
+    }
+  }
+
+  unawaited(run());
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -116,7 +133,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    AppState.instance.bootstrap();
+    _runBackground(AppState.instance.bootstrap, 'app.bootstrap');
   }
 
   @override
@@ -130,7 +147,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       // Realtime is suspended while the process is closed or backgrounded.
       // Refresh on resume so missed orders also produce a native notification.
-      AppState.instance.refreshAll();
+      _runBackground(AppState.instance.refreshAll, 'app.resume-refresh');
     }
   }
 
@@ -149,15 +166,20 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
                 actions: <Widget>[
                   TextButton(
                     onPressed: () {
+                      if (app.canRetrySignOut) {
+                        _runBackground(app.signOut, 'app.sign-out-retry');
+                        return;
+                      }
                       app.clearError();
-                      app.refreshAll();
+                      _runBackground(app.refreshAll, 'app.error-retry');
                     },
                     child: const Text('إعادة'),
                   ),
-                  TextButton(
-                    onPressed: app.clearError,
-                    child: const Text('إغلاق'),
-                  ),
+                  if (!app.canRetrySignOut)
+                    TextButton(
+                      onPressed: app.clearError,
+                      child: const Text('إغلاق'),
+                    ),
                 ],
               ),
             Expanded(

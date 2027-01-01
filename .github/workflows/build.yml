@@ -24,11 +24,22 @@ jobs:
       - run: flutter test
       # Errors, warnings, and infos all fail the build. No ignores or flags hide them.
       - run: flutter analyze
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: denoland/setup-deno@v2
         with:
           deno-version: 2.9.10
       - name: Edge Function password policy tests
         run: deno test --allow-read supabase/functions/_shared/password_test.ts
+      - name: Edge Function smoke tests
+        run: node supabase/tests/edge_password_smoke.mjs
+        env:
+          DENO_BIN: deno
+      - name: Account-manager update recovery tests
+        run: node supabase/tests/account_manager_update_test.mjs
+        env:
+          DENO_BIN: deno
       - name: Type-check Edge Functions
         run: deno check supabase/functions/account-manager/index.ts supabase/functions/main-account-settings/index.ts
 
@@ -48,6 +59,18 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
+      postgres_claims:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: representative_claims
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d representative_claims"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
@@ -61,10 +84,16 @@ jobs:
         working-directory: supabase/tests
       - run: npm run test:invoice-stock
         working-directory: supabase/tests
+      - run: npm run test:account-operations
+        working-directory: supabase/tests
       - run: npm run test:invoice-stock-concurrency
         working-directory: supabase/tests
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/representative_test
+      - run: npm run test:account-operation-claims
+        working-directory: supabase/tests
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5433/representative_claims
 
   android:
     name: Android APK
