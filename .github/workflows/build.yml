@@ -149,6 +149,18 @@ jobs:
       - name: Annotate Android build failure
         if: failure()
         run: python3 .github/scripts/annotate_failure.py "$RUNNER_TEMP/flutter-android.log" "Android release build"
+      - name: Verify signed release APK
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$apk"
+          test -d "$ANDROID_HOME/build-tools"
+          apksigner_bin="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$apksigner_bin"
+          "$apksigner_bin" verify --verbose --print-certs "$apk"
+          sha256sum "$apk"
       - name: Remove release keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/representative-release.p12"
