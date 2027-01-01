@@ -119,22 +119,23 @@ class AccountOperationStore {
       throw StateError('Conflicting pending account operation ids');
     }
     final existing = memory ?? persistedId;
-    if (isValidAccountOperationId(suppliedId)) {
-      if (existing != null && existing != suppliedId) {
+    if (suppliedId != null && isValidAccountOperationId(suppliedId)) {
+      final validOperationId = suppliedId;
+      if (existing != null && existing != validOperationId) {
         throw StateError('Supplied operation id does not match pending retry');
       }
       final saved = await preferences.setString(
         key,
         jsonEncode(<String, dynamic>{
-          'id': suppliedId,
+          'id': validOperationId,
           'fingerprint': fingerprint,
         }),
       );
       if (!saved) {
         throw StateError('Could not persist account operation id');
       }
-      _memory[key] = suppliedId;
-      return suppliedId!;
+      _memory[key] = validOperationId;
+      return validOperationId;
     }
     if (existing != null) {
       _memory[key] = existing;
