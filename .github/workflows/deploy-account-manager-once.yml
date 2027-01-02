@@ -1,0 +1,42 @@
+name: One-off exact CLI deploy of account-manager
+
+# Temporary workflow (removed immediately after its single run).
+# Runs on push to this branch when this file changes, and redeploys the
+# exact repository file supabase/functions/account-manager/index.ts with
+# the official Supabase CLI (--remote --use-api), eliminating any manual
+# text-transfer risk. If the SUPABASE_ACCESS_TOKEN repository secret is
+# absent the job warns and exits without touching production.
+
+on:
+  push:
+    branches:
+      - arena/a10d4bb4-representative
+    paths:
+      - .github/workflows/deploy-account-manager-once.yml
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check token presence
+        id: tok
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::SUPABASE_ACCESS_TOKEN secret is absent; exact CLI deploy skipped, currently deployed version remains active."
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.tok.outputs.present == 'true'
+        with:
+          node-version: "22"
+      - name: Deploy exact repo file via Supabase CLI
+        if: steps.tok.outputs.present == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_YES: "1"
+        run: bash scripts/deploy-account-manager.sh
