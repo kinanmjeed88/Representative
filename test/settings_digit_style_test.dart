@@ -62,6 +62,16 @@ void main() {
     );
     expect(selector.selected, <DigitStyle>{DigitStyle.latin});
     expect(selector.onSelectionChanged, isNull);
-    expect(find.textContaining('يدير هذا الإعداد الحساب الرئيسي'), findsOneWidget);
+    final digitStyleCard = find.ancestor(
+      of: find.byKey(const ValueKey<String>('digit-style-selector')),
+      matching: find.byType(Card),
+    );
+    expect(
+      find.descendant(
+        of: digitStyleCard,
+        matching: find.textContaining('يدير هذا الإعداد الحساب الرئيسي'),
+      ),
+      findsOneWidget,
+    );
   });
 }
