@@ -418,6 +418,90 @@ class ActionGrid extends StatelessWidget {
   }
 }
 
+/// Fixed-size product thumbnail shown before the product name. The size is
+/// constant whether or not an image exists, so the name/price fields beside
+/// it never shift. A missing or unloadable image falls back to an icon.
+class ProductThumbnail extends StatelessWidget {
+  const ProductThumbnail({
+    super.key,
+    required this.imageUrl,
+    this.size = 44,
+    this.borderRadius = 10,
+  });
+
+  final String? imageUrl;
+  final double size;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final url = imageUrl?.trim() ?? '';
+    final placeholder = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(borderRadius),
+      ),
+      child: Icon(
+        Icons.inventory_2_outlined,
+        size: size * 0.52,
+        color: scheme.onSurfaceVariant,
+      ),
+    );
+    if (url.isEmpty) return placeholder;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Image.network(
+          url,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => placeholder,
+          loadingBuilder: (context, child, loadingProgress) =>
+              loadingProgress == null ? child : placeholder,
+        ),
+      ),
+    );
+  }
+}
+
+/// Large product image shown at the top of the quantity bottom sheet while
+/// adding a product to an invoice. Renders nothing when the product has no
+/// image, so the existing sheet layout is unchanged for imageless products.
+class ProductImageHero extends StatelessWidget {
+  const ProductImageHero({super.key, required this.imageUrl, this.height = 170});
+
+  final String? imageUrl;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl?.trim() ?? '';
+    if (url.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          width: double.infinity,
+          height: height,
+          child: Image.network(
+            url,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                const SizedBox.shrink(),
+            loadingBuilder: (context, child, loadingProgress) =>
+                loadingProgress == null ? child : const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Green for new pending invoices; gray after confirmation or 24 hours.
 class OrderNumberAvatar extends StatelessWidget {
   const OrderNumberAvatar(

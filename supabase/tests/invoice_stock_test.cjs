@@ -10,6 +10,9 @@ const SECONDARY_CUSTOMER_ONLY = '10000000-0000-4000-8000-000000000004';
 const SECONDARY_ALL = '10000000-0000-4000-8000-000000000005';
 const SECONDARY_VIEW_ORDERS = '10000000-0000-4000-8000-000000000006';
 const SECONDARY_EDIT_ORDERS = '10000000-0000-4000-8000-000000000010';
+const SECONDARY_DELETE_ONLY = '10000000-0000-4000-8000-000000000011';
+const SECONDARY_FULL_ACCESS = '10000000-0000-4000-8000-000000000012';
+const SECONDARY_FULL_UPDATE = '10000000-0000-4000-8000-000000000013';
 const SECONDARY_STATS_ONLY = '10000000-0000-4000-8000-000000000007';
 const SECONDARY_INACTIVE = '10000000-0000-4000-8000-000000000008';
 const SECONDARY_DELETED = '10000000-0000-4000-8000-000000000009';
@@ -149,6 +152,9 @@ async function main() {
     [SECONDARY_ALL, { can_delete_customers: true, can_delete_orders: true }],
     [SECONDARY_VIEW_ORDERS, { can_view_orders: true }],
     [SECONDARY_EDIT_ORDERS, { can_edit_orders: true }],
+    [SECONDARY_DELETE_ONLY, { can_delete_orders: true }],
+    [SECONDARY_FULL_ACCESS, { can_full_access: true }],
+    [SECONDARY_FULL_UPDATE, { can_view_orders: true }],
     [SECONDARY_STATS_ONLY, { can_view_stats: true }],
     [SECONDARY_INACTIVE, { can_view_orders: true }],
     [SECONDARY_DELETED, { can_view_orders: true }],
@@ -873,6 +879,121 @@ async function main() {
   assert.equal(digitStylePrivileges.authenticated_execute, true);
   assert.equal(digitStylePrivileges.anon_execute, false);
   pass('store-wide digit style defaults, RPC authorization, RLS, and privileges');
+
+  // Full access: the trigger expands a lone can_full_access key (insert and
+  // update paths) to every permission in the stored profile.
+  const fullPermissions = (await rows(
+    'select permissions from public.profiles where id=$1',
+    [SECONDARY_FULL_ACCESS],
+  ))[0].permissions;
+  for (const key of [
+    'can_create_order', 'can_view_products', 'can_manage_products',
+    'can_view_customers', 'can_view_stats', 'can_view_orders',
+    'can_edit_customers', 'can_delete_customers', 'can_edit_orders',
+    'can_delete_orders', 'can_full_access',
+  ]) {
+    assert.equal(fullPermissions[key], true, `full access must grant ${key}`);
+  }
+  await db.query(
+    'update public.profiles set permissions=$2::jsonb where id=$1',
+    [SECONDARY_FULL_UPDATE, JSON.stringify({ can_full_access: true })],
+  );
+  const updatedFullPermissions = (await rows(
+    'select permissions from public.profiles where id=$1',
+    [SECONDARY_FULL_UPDATE],
+  ))[0].permissions;
+  assert.equal(updatedFullPermissions.can_delete_orders, true);
+  assert.equal(updatedFullPermissions.can_manage_products, true);
+  pass('full-access permission expands to every key on insert and update');
+
+  // Edit-only and delete-only secondaries can do exactly one of the two.
+  const editOnly = await makeFixture({ quantities: [2] });
+  const editOnlyStockBefore = await stock(editOnly.productIds[0]);
+  await asUser(
+    SECONDARY_EDIT_ORDERS,
+    `select public.update_order($1::uuid,$2::text,''::text,''::text,''::text,$3::jsonb,null::uuid)`,
+    [editOnly.orderId, editOnly.customerName, JSON.stringify([{ product_id: editOnly.productIds[0], quantity: 1 }])],
+  );
+  assert.equal(await stock(editOnly.productIds[0]), editOnlyStockBefore + 1);
+  await expectError(
+    SECONDARY_EDIT_ORDERS,
+    'select public.delete_order($1::uuid,false::boolean)',
+    [editOnly.orderId],
+    /صلاحية حذف/,
+  );
+  pass('secondary with edit permission can update but not delete invoices');
+
+  const deleteOnly = await makeFixture({ quantities: [1] });
+  await expectError(
+    SECONDARY_DELETE_ONLY,
+    `select public.update_order($1::uuid,$2::text,''::text,''::text,''::text,$3::jsonb,null::uuid)`,
+    [deleteOnly.orderId, deleteOnly.customerName, JSON.stringify([{ product_id: deleteOnly.productIds[0], quantity: 1 }])],
+    /صلاحية تعديل/,
+  );
+  await asUser(SECONDARY_DELETE_ONLY, 'select public.delete_order($1::uuid,false::boolean)', [deleteOnly.orderId]);
+  assert.equal(await orderStatus(deleteOnly.orderId), undefined);
+  pass('secondary with delete permission can delete but not update invoices');
+
+  // Full access also receives the operational main-only abilities, while a
+  // plain secondary keeps being denied and nothing changes on failure.
+  const fullFixture = await makeFixture({ quantities: [2] });
+  await asUser(
+    SECONDARY_FULL_ACCESS,
+    `select public.update_order($1::uuid,$2::text,''::text,''::text,''::text,$3::jsonb,null::uuid)`,
+    [fullFixture.orderId, fullFixture.customerName, JSON.stringify([{ product_id: fullFixture.productIds[0], quantity: 1 }])],
+  );
+  await asUser(SECONDARY_FULL_ACCESS, `select public.update_order_status($1::uuid,'confirmed'::text)`, [fullFixture.orderId]);
+  assert.equal(await orderStatus(fullFixture.orderId), 'confirmed');
+  await expectError(
+    SECONDARY_VIEW_ORDERS,
+    `select public.update_order_status($1::uuid,'pending'::text)`,
+    [fullFixture.orderId],
+    /الحساب الرئيسي/,
+  );
+  await asUser(SECONDARY_FULL_ACCESS, 'select public.delete_order($1::uuid,false::boolean)', [fullFixture.orderId]);
+  assert.equal(await orderStatus(fullFixture.orderId), undefined);
+  pass('full-access secondary can update, change status, and delete invoices');
+
+  // Store display preferences live on the main row: a full-access secondary
+  // changes the main profile's values, a plain secondary changes nothing.
+  await expectError(
+    SECONDARY_VIEW_ORDERS,
+    'select public.set_prices_enabled(true::boolean)',
+    [],
+    /الحساب الرئيسي/,
+  );
+  await asUser(SECONDARY_FULL_ACCESS, 'select public.set_prices_enabled(false::boolean)');
+  assert.equal(
+    (await rows('select prices_enabled from public.profiles where id=$1', [MAIN]))[0].prices_enabled,
+    false,
+  );
+  await asUser(SECONDARY_FULL_ACCESS, `select public.set_digit_style('arabic'::text)`);
+  assert.equal(
+    (await rows('select digit_style from public.profiles where id=$1', [MAIN]))[0].digit_style,
+    'arabic',
+  );
+  await asUser(MAIN, 'select public.set_prices_enabled(true::boolean)');
+  pass('full-access secondary manages store display preferences on the main profile');
+
+  // Product images: the column round-trips a public URL and the sane-check
+  // constraint rejects anything that is not an https URL.
+  const imageProduct = id();
+  const imageUrl = 'https://example.supabase.co/storage/v1/object/public/product-images/x/y.jpg';
+  await db.query(
+    'insert into public.products(id,name,price,stock,store_id,created_by,image_url) values($1,$2,1,5,$3,$4,$5)',
+    [imageProduct, 'image-product', MAIN, MAIN, imageUrl],
+  );
+  assert.equal(
+    (await rows('select image_url from public.products where id=$1', [imageProduct]))[0].image_url,
+    imageUrl,
+  );
+  await expectError(
+    MAIN,
+    'insert into public.products(id,name,price,stock,store_id,created_by,image_url) values($1,$2,1,5,$3,$4,$5)',
+    [id(), 'bad-image-product', MAIN, MAIN, 'http://example.invalid/not-https.jpg'],
+    /products_image_url_sane/,
+  );
+  pass('product image_url stores public URLs and rejects non-https values');
 
   fs.writeFileSync('/tmp/representative-invoice-stock-results.json', JSON.stringify(results, null, 2));
   console.log(`ALL ${results.length} INVOICE STOCK TESTS PASSED`);

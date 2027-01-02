@@ -18,6 +18,17 @@ const String kPermDeleteCustomers = 'can_delete_customers';
 const String kPermEditOrders = 'can_edit_orders';
 const String kPermDeleteOrders = 'can_delete_orders';
 
+/// Full-access secondary accounts pass every data permission check, exactly
+/// like the main account, while staying secondary accounts (they still cannot
+/// manage other accounts). The account-manager Edge Function and a database
+/// trigger expand this key to every other permission key when it is stored.
+const String kPermFullAccess = 'can_full_access';
+
+/// Public Supabase Storage bucket holding product images. Objects live under
+/// `{store_id}/{random}.{ext}`; storage RLS limits writes to the store's main
+/// account or accounts with `can_manage_products`.
+const String kProductImagesBucket = 'product-images';
+
 const List<String> kAllPermissionKeys = <String>[
   kPermCreateOrder,
   kPermViewProducts,
@@ -29,6 +40,7 @@ const List<String> kAllPermissionKeys = <String>[
   kPermDeleteCustomers,
   kPermEditOrders,
   kPermDeleteOrders,
+  kPermFullAccess,
 ];
 
 const Map<String, String> kPermissionLabels = <String, String>{
@@ -42,6 +54,7 @@ const Map<String, String> kPermissionLabels = <String, String>{
   kPermDeleteCustomers: 'حذف الزبائن وفواتيرهم',
   kPermEditOrders: 'تعديل الفواتير',
   kPermDeleteOrders: 'حذف الفواتير',
+  kPermFullAccess: 'صلاحيات كاملة كالحساب الرئيسي',
 };
 
 const Map<String, bool> kDefaultSecondaryPermissions = <String, bool>{
@@ -55,6 +68,7 @@ const Map<String, bool> kDefaultSecondaryPermissions = <String, bool>{
   kPermDeleteCustomers: false,
   kPermEditOrders: false,
   kPermDeleteOrders: false,
+  kPermFullAccess: false,
 };
 
 const Map<String, bool> kMainPermissions = <String, bool>{
@@ -68,4 +82,5 @@ const Map<String, bool> kMainPermissions = <String, bool>{
   kPermDeleteCustomers: true,
   kPermEditOrders: true,
   kPermDeleteOrders: true,
+  kPermFullAccess: true,
 };

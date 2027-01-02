@@ -75,7 +75,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final confirmed = await showStockReviewDialog(
       context,
       review: reviewData,
-      canReconcile: AppState.instance.isMain,
+      canReconcile: AppState.instance.can(kPermFullAccess),
       digitStyle: AppState.instance.digitStyle,
       onConfirm: (decision, {evidenceType, evidenceRef, note}) =>
           AppState.instance.reviewOrderStock(
@@ -268,7 +268,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   ),
               ],
             ),
-          if (app.isMain)
+          if (app.can(kPermFullAccess))
             PopupMenuButton<String>(
               tooltip: 'تغيير الحالة',
               initialValue: o.status,
@@ -414,6 +414,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       horizontal: 10,
                       vertical: 2,
                     ),
+                    leading: ProductThumbnail(
+                      imageUrl: _productImageUrl(it, app),
+                      size: 40,
+                    ),
                     title: Text(it.productName),
                     subtitle: Text(
                       app.pricesEnabled
@@ -452,6 +456,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         ),
       ),
     );
+  }
+
+  /// Catalog image for an invoice item when the product is still loaded;
+  /// historical snapshots of removed products simply show the placeholder.
+  String? _productImageUrl(OrderItem item, AppState app) {
+    if (item.productId == null) return null;
+    for (final product in app.products) {
+      if (product.id == item.productId) return product.imageUrl;
+    }
+    return null;
   }
 
   Widget _infoCell(BuildContext context, _OrderInfo info) {

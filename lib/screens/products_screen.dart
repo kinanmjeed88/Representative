@@ -1,10 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../app_navigation.dart';
 import '../app_state.dart';
 import '../config.dart';
 import '../digit_style.dart';
 import '../models.dart';
+import '../product_image.dart';
 import '../utils.dart';
 import '../widgets.dart';
 
@@ -153,6 +157,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     horizontal: 10,
                     vertical: 4,
                   ),
+                  leading: ProductThumbnail(imageUrl: p.imageUrl),
                   title: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
@@ -218,6 +223,57 @@ class ProductFormDialogState extends State<ProductFormDialog> {
   late bool _isActive;
   bool _saving = false;
   String? _error;
+  Uint8List? _pendingImageBytes;
+  String? _pendingImageExtension;
+  bool _removeImage = false;
+
+  bool get _hasExistingImage =>
+      !_removeImage && (widget.existing?.imageUrl?.trim().isNotEmpty ?? false);
+
+  bool get _hasImage => _pendingImageBytes != null || _hasExistingImage;
+
+  Future<void> _pickImage() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1024,
+      maxHeight: 1024,
+      imageQuality: 85,
+    );
+    if (!mounted || picked == null) return;
+    final sourceName = picked.name.isNotEmpty ? picked.name : picked.path;
+    final extension =
+        canonicalProductImageExtension(productImageExtension(sourceName));
+    if (!isSupportedProductImageExtension(extension)) {
+      setState(
+        () => _error = 'صيغة الصورة غير مدعومة. اختر صورة JPG أو PNG أو WebP.',
+      );
+      return;
+    }
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    if (bytes.isEmpty) {
+      setState(() => _error = 'تعذّر قراءة الصورة المختارة.');
+      return;
+    }
+    if (bytes.length > kMaxProductImageBytes) {
+      setState(() => _error = 'حجم الصورة كبير جداً. الحد الأقصى 5 ميغابايت.');
+      return;
+    }
+    setState(() {
+      _pendingImageBytes = bytes;
+      _pendingImageExtension = extension;
+      _removeImage = false;
+      _error = null;
+    });
+  }
+
+  void _removeCurrentImage() {
+    setState(() {
+      _pendingImageBytes = null;
+      _pendingImageExtension = null;
+      _removeImage = true;
+    });
+  }
 
   @override
   void initState() {
@@ -275,6 +331,10 @@ class ProductFormDialogState extends State<ProductFormDialog> {
       stock: stock,
       category: _category.text,
       isActive: _isActive,
+      imageUrl: widget.existing?.imageUrl,
+      imageBytes: _pendingImageBytes,
+      imageExtension: _pendingImageExtension,
+      clearImage: _removeImage,
     );
     if (!mounted) return;
     if (err != null) {
@@ -295,7 +355,54 @@ class ProductFormDialogState extends State<ProductFormDialog> {
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                'صورة المادة',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            _ProductImagePreview(
+              pendingBytes: _pendingImageBytes,
+              existingUrl: _hasExistingImage
+                  ? widget.existing?.imageUrl
+                  : null,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.start,
+              children: <Widget>[
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _pickImage,
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(
+                    _pendingImageBytes != null || _hasExistingImage
+                        ? 'تغيير الصورة'
+                        : 'اختيار صورة',
+                  ),
+                ),
+                if (_hasImage)
+                  TextButton.icon(
+                    onPressed: _saving ? null : _removeCurrentImage,
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('إزالة الصورة'),
+                  ),
+              ],
+            ),
+            Text(
+              'JPG أو PNG أو WebP — حتى 5 ميغابايت. تظهر أثناء إضافة المادة للفاتورة.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _name,
               decoration: const InputDecoration(
@@ -369,6 +476,67 @@ class ProductFormDialogState extends State<ProductFormDialog> {
               : const Text('حفظ'),
         ),
       ],
+    );
+  }
+}
+
+/// Preview area at the top of the product form: the just-picked bytes, the
+/// existing remote image, or an empty placeholder. Fixed height so picking
+/// or removing an image never shifts the fields below it.
+class _ProductImagePreview extends StatelessWidget {
+  const _ProductImagePreview({this.pendingBytes, this.existingUrl});
+
+  final Uint8List? pendingBytes;
+  final String? existingUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final placeholder = Container(
+      width: double.infinity,
+      height: 140,
+      color: scheme.surfaceContainerHighest,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          Icon(
+            Icons.add_photo_alternate_outlined,
+            size: 36,
+            color: scheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'لا توجد صورة',
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+    final Widget child;
+    if (pendingBytes != null) {
+      child = Image.memory(
+        pendingBytes!,
+        width: double.infinity,
+        height: 140,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => placeholder,
+      );
+    } else if (existingUrl != null && existingUrl!.trim().isNotEmpty) {
+      child = Image.network(
+        existingUrl!.trim(),
+        width: double.infinity,
+        height: 140,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => placeholder,
+        loadingBuilder: (context, image, loadingProgress) =>
+            loadingProgress == null ? image : placeholder,
+      );
+    } else {
+      child = placeholder;
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(width: double.infinity, height: 140, child: child),
     );
   }
 }

@@ -97,8 +97,12 @@ function cleanPermissions(value: unknown): Record<string, boolean> {
   const source = (value && typeof value === "object"
     ? value
     : {}) as JsonObject;
+  // A full-access secondary account behaves like the main account for store
+  // data, so granting `can_full_access` expands to every permission. The
+  // database trigger enforces the same invariant for any other writer.
+  const fullAccess = source.can_full_access === true;
   return Object.fromEntries(
-    permissionKeys.map((key) => [key, source[key] === true]),
+    permissionKeys.map((key) => [key, fullAccess || source[key] === true]),
   );
 }
 

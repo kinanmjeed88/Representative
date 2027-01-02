@@ -84,7 +84,8 @@ class AccountsScreen extends StatelessWidget {
               final account = app.subAccounts[index];
               final enabled = <String>[
                 for (final key in kAllPermissionKeys)
-                  if (account.can(key)) kPermissionLabels[key] ?? key,
+                  if (key != kPermFullAccess && account.can(key))
+                    kPermissionLabels[key] ?? key,
               ];
               return Card(
                 elevation: 0,
@@ -145,6 +146,18 @@ class AccountsScreen extends StatelessWidget {
                         spacing: 6,
                         runSpacing: 4,
                         children: <Widget>[
+                          if (account.hasAllPermissions)
+                            const Chip(
+                              avatar: Icon(
+                                Icons.admin_panel_settings,
+                                size: 14,
+                              ),
+                              label: Text(
+                                'صلاحيات كاملة كالحساب الرئيسي',
+                                style: TextStyle(fontSize: 11),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                            ),
                           for (final label in enabled)
                             Chip(
                               label: Text(
@@ -207,6 +220,44 @@ class _AccountFormDialogState extends State<_AccountFormDialog> {
     _email.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  bool get _fullAccess => _permissions[kPermFullAccess] == true;
+
+  void _setFullAccess(bool value) {
+    setState(() {
+      if (value) {
+        for (final key in kAllPermissionKeys) {
+          _permissions[key] = true;
+        }
+      } else {
+        _permissions[kPermFullAccess] = false;
+      }
+    });
+  }
+
+  void _setPermission(String key, bool value) {
+    setState(() {
+      if (key == kPermFullAccess) {
+        if (value) {
+          for (final allKey in kAllPermissionKeys) {
+            _permissions[allKey] = true;
+          }
+        } else {
+          _permissions[key] = false;
+        }
+        return;
+      }
+      _permissions[key] = value;
+      if (!value) {
+        _permissions[kPermFullAccess] = false;
+      } else if (kAllPermissionKeys.every(
+        (other) =>
+            other == kPermFullAccess || _permissions[other] == true,
+      )) {
+        _permissions[kPermFullAccess] = true;
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -319,16 +370,28 @@ class _AccountFormDialogState extends State<_AccountFormDialog> {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
-                for (final key in kAllPermissionKeys)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(kPermissionLabels[key] ?? key),
-                    value: _permissions[key] ?? false,
-                    onChanged: (value) => setState(
-                      () => _permissions[key] = value ?? false,
-                    ),
+                SwitchListTile(
+                  key: const ValueKey<String>('full-access-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('صلاحيات كاملة كالحساب الرئيسي'),
+                  subtitle: const Text(
+                    'كل الصلاحيات: إنشاء وتعديل وحذف الفواتير، إدارة المواد '
+                    'والزبائن، عرض الإحصائيات، وتغيير حالة الفاتورة وإعدادات '
+                    'العرض — دون إدارة الحسابات الثانوية.',
                   ),
+                  value: _fullAccess,
+                  onChanged: (value) => _setFullAccess(value),
+                ),
+                for (final key in kAllPermissionKeys)
+                  if (key != kPermFullAccess)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(kPermissionLabels[key] ?? key),
+                      value: _permissions[key] ?? false,
+                      onChanged: (value) =>
+                          _setPermission(key, value ?? false),
+                    ),
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),

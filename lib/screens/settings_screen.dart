@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_navigation.dart';
 import '../app_state.dart';
 import '../app_theme.dart';
+import '../config.dart';
 import '../digit_style.dart';
 import '../models.dart';
 import '../password_policy.dart';
@@ -70,6 +71,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           final dark = AppThemeController.instance.isDarkFor(
             Theme.of(context).brightness,
           );
+          // Store display preferences belong to the main account and to
+          // full-access secondary accounts (the RPCs enforce the same rule).
+          final canManageStore = app.can(kPermFullAccess);
           return ListView(
             padding: const EdgeInsets.all(16),
             children: <Widget>[
@@ -109,13 +113,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   secondary: const Icon(Icons.payments_outlined),
                   title: const Text('إظهار الأسعار'),
                   subtitle: Text(
-                    app.isMain
+                    canManageStore
                         ? 'إظهار أسعار المواد والإجماليات في شاشات التطبيق وPDF.'
                         : 'يدير هذا الإعداد الحساب الرئيسي للمتجر.',
                     maxLines: 2,
                   ),
                   value: app.pricesEnabled,
-                  onChanged: app.isMain && !_savingPrices
+                  onChanged: canManageStore && !_savingPrices
                       ? _changePrices
                       : null,
                 ),
@@ -134,7 +138,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         leading: const Icon(Icons.pin_outlined),
                         title: const Text('نمط أرقام الفواتير'),
                         subtitle: Text(
-                          app.isMain
+                          canManageStore
                               ? 'يطبق على التطبيق والفواتير وPDF لكل أجهزة المتجر.'
                               : 'يدير هذا الإعداد الحساب الرئيسي للمتجر.',
                           maxLines: 2,
@@ -155,7 +159,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                         selected: <DigitStyle>{app.digitStyle},
                         onSelectionChanged:
-                            app.isMain && !_savingDigitStyle
+                            canManageStore && !_savingDigitStyle
                                 ? (selection) =>
                                     _changeDigitStyle(selection.first)
                                 : null,

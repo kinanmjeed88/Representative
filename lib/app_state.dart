@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,6 +12,7 @@ import 'digit_style.dart';
 import 'models.dart';
 import 'notification_service.dart';
 import 'password_policy.dart';
+import 'product_image.dart';
 import 'utils.dart';
 
 class CartItem {
@@ -1433,9 +1435,10 @@ class AppState extends ChangeNotifier {
     return OrderStockReview.fromMap(asMap(result.first));
   }
 
-  /// Records a main-account review decision. Reconciliation deliberately does
-  /// not change product stock; subsequent stock transitions use the existing
-  /// exactly-once order state machine.
+  /// Records a stock-review decision (main account or a full-access
+  /// secondary). Reconciliation deliberately does not change product stock;
+  /// subsequent stock transitions use the existing exactly-once order state
+  /// machine.
   Future<String?> reviewOrderStock(
     String orderId, {
     required String decision,
@@ -1443,7 +1446,9 @@ class AppState extends ChangeNotifier {
     String? evidenceRef,
     String? note,
   }) async {
-    if (!isMain) return 'فقط الحساب الرئيسي يمكن مراجعة مخزون الفاتورة.';
+    if (!can(kPermFullAccess)) {
+      return 'فقط الحساب الرئيسي أو حساب كامل الصلاحيات يمكن مراجعة مخزون الفاتورة.';
+    }
     final cleanDecision = decision.trim();
     final cleanEvidenceType = evidenceType?.trim();
     final cleanEvidenceRef = evidenceRef?.trim();
@@ -1493,7 +1498,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<String?> setOrderStatus(String orderId, String status) async {
-    if (!isMain) return 'فقط الحساب الرئيسي يمكن تغيير حالة الفاتورة.';
+    if (!can(kPermFullAccess)) {
+      return 'فقط الحساب الرئيسي أو حساب كامل الصلاحيات يمكن تغيير حالة الفاتورة.';
+    }
     final revision = _authGuard.revision;
     try {
       await db.rpc('update_order_status', params: <String, dynamic>{
@@ -1602,7 +1609,9 @@ class AppState extends ChangeNotifier {
   /// main-account RPC. The profile refresh is intentional: it updates every
   /// open screen and secondary devices through the existing profile sync.
   Future<String?> setDigitStyle(DigitStyle style) async {
-    if (!isMain) return 'فقط الحساب الرئيسي يمكن تغيير نمط الأرقام.';
+    if (!can(kPermFullAccess)) {
+      return 'فقط الحساب الرئيسي أو حساب كامل الصلاحيات يمكن تغيير نمط الأرقام.';
+    }
     final revision = _authGuard.revision;
     return runStoreMutation(
       mutation: () async {
@@ -1628,7 +1637,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<String?> setPricesEnabled(bool enabled) async {
-    if (!isMain) return 'فقط الحساب الرئيسي يمكن تغيير إعداد الأسعار.';
+    if (!can(kPermFullAccess)) {
+      return 'فقط الحساب الرئيسي أو حساب كامل الصلاحيات يمكن تغيير إعداد الأسعار.';
+    }
     final revision = _authGuard.revision;
     return runStoreMutation(
       mutation: () async {
@@ -1655,6 +1666,28 @@ class AppState extends ChangeNotifier {
 
   // -------------------- Products --------------------
 
+  /// Best-effort removal of a product-image object. Only paths inside our
+  /// bucket are ever passed here (see `productImageStoragePathFromUrl`).
+  Future<void> _deleteProductImageObject(String path) async {
+    try {
+      await db.storage.from(kProductImagesBucket).remove(<String>[path]);
+    } catch (e) {
+      logAppError('product.image-delete', e);
+    }
+  }
+
+  /// Creates or updates a product, optionally with a new image.
+  ///
+  /// Image contract: pass the current [imageUrl] to keep it, [imageBytes]
+  /// (plus [imageExtension]) to upload a replacement, or [clearImage] to
+  /// remove it. Callers that do not touch the image (e.g. the active switch)
+  /// must pass the product's current [imageUrl] so it is preserved.
+  ///
+  /// An upload failure never fails the product save: the product is stored
+  /// with its previous image (or none) and a warning is surfaced through
+  /// [error] after the refresh. The same applies before the `image_url`
+  /// migration is applied to a deployment — the write retries without the
+  /// column instead of losing the product edit.
   Future<String?> saveProduct({
     String? id,
     required String name,
@@ -1663,6 +1696,10 @@ class AppState extends ChangeNotifier {
     required int stock,
     required String category,
     required bool isActive,
+    String? imageUrl,
+    Uint8List? imageBytes,
+    String? imageExtension,
+    bool clearImage = false,
   }) async {
     if (!can(kPermManageProducts)) {
       return 'لا تملك صلاحية إدارة المواد.';
@@ -1670,6 +1707,48 @@ class AppState extends ChangeNotifier {
     if (name.trim().isEmpty) return 'اسم المادة مطلوب.';
     if (!price.isFinite || price < 0) return 'السعر غير صالح.';
     if (stock < 0) return 'المخزون غير صالح.';
+    String? cleanExtension;
+    if (imageBytes != null && !clearImage) {
+      cleanExtension =
+          canonicalProductImageExtension(imageExtension ?? '');
+      if (imageBytes.isEmpty ||
+          !isSupportedProductImageExtension(cleanExtension)) {
+        return 'صيغة الصورة غير مدعومة. اختر صورة JPG أو PNG أو WebP.';
+      }
+      if (imageBytes.length > kMaxProductImageBytes) {
+        return 'حجم الصورة كبير جداً. الحد الأقصى 5 ميغابايت.';
+      }
+    }
+
+    var finalImageUrl = clearImage ? null : imageUrl;
+    String? uploadedPath;
+    String? warning;
+    if (imageBytes != null && !clearImage) {
+      final extension = cleanExtension!;
+      uploadedPath = productImageStoragePath(
+        storeId: mainProfileId,
+        extension: extension,
+      );
+      try {
+        await db.storage.from(kProductImagesBucket).uploadBinary(
+          uploadedPath,
+          imageBytes,
+          fileOptions: FileOptions(
+            contentType: productImageContentType(extension),
+            upsert: false,
+          ),
+        );
+        finalImageUrl = db.storage
+            .from(kProductImagesBucket)
+            .getPublicUrl(uploadedPath);
+      } catch (e) {
+        logAppError('product.image-upload', e);
+        uploadedPath = null;
+        finalImageUrl = imageUrl;
+        warning = 'حُفظت المادة دون الصورة الجديدة؛ تعذّر رفع الصورة الآن.';
+      }
+    }
+
     final payload = <String, dynamic>{
       'name': name.trim(),
       'price': price,
@@ -1677,15 +1756,35 @@ class AppState extends ChangeNotifier {
       'stock': stock,
       'category': category.trim(),
       'is_active': isActive,
+      'image_url': finalImageUrl,
       'store_id': mainProfileId,
     };
-    return runStoreMutation(
+    var imageWrittenToDb = true;
+    final error = await runStoreMutation(
       mutation: () async {
-        if (id == null) {
-          payload['created_by'] = profile!.id;
-          await db.from('products').insert(payload);
-        } else {
-          await db.from('products').update(payload).eq('id', id);
+        Future<void> write(Map<String, dynamic> body) async {
+          if (id == null) {
+            body['created_by'] = profile!.id;
+            await db.from('products').insert(body);
+          } else {
+            await db.from('products').update(body).eq('id', id);
+          }
+        }
+
+        try {
+          await write(payload);
+        } on PostgrestException catch (e) {
+          final columnMissing = e.message.contains('image_url') ||
+              e.code == 'PGRST204';
+          if (!columnMissing) rethrow;
+          // Deployment has not applied the image migration yet. Saving the
+          // product without the image column beats failing the whole edit.
+          imageWrittenToDb = false;
+          warning ??=
+              'حُفظت المادة دون الصورة لأن قاعدة البيانات لم تُحدّث بعد.';
+          await write(
+            Map<String, dynamic>.from(payload)..remove('image_url'),
+          );
         }
       },
       refresh: () async {
@@ -1694,6 +1793,30 @@ class AppState extends ChangeNotifier {
       },
       onRefreshError: _handleRefreshError,
     );
+    if (error != null) {
+      // The product write failed; do not leave the new upload orphaned.
+      if (uploadedPath != null) {
+        await _deleteProductImageObject(uploadedPath);
+      }
+      return error;
+    }
+    if (!imageWrittenToDb && uploadedPath != null) {
+      await _deleteProductImageObject(uploadedPath);
+    }
+    if (imageWrittenToDb) {
+      final oldPath = productImageStoragePathFromUrl(imageUrl);
+      final newPath = productImageStoragePathFromUrl(finalImageUrl);
+      if (oldPath != null && oldPath != newPath) {
+        await _deleteProductImageObject(oldPath);
+      }
+    }
+    if (warning != null) {
+      // The mutation committed; surface the image problem as a warning
+      // instead of an error that could invite a duplicate retry.
+      this.error = warning;
+      notifyListeners();
+    }
+    return null;
   }
 
   @override

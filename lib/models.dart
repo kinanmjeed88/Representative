@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 
+import 'config.dart';
 import 'digit_style.dart';
 
 num toNum(dynamic value) {
@@ -52,9 +53,23 @@ class Profile {
 
   bool get isMain => role == 'main';
 
-  // Main accounts always have every permission; secondary permissions are
-  // enforced again by Postgres RLS and RPCs.
-  bool can(String key) => isMain || permissions[key] == true;
+  /// True for the main account and for a secondary account granted
+  /// `can_full_access`. Such an account behaves like the main account for
+  /// store data and operations, but account management stays main-only.
+  bool get hasFullAccess => isMain || permissions[kPermFullAccess] == true;
+
+  // Main accounts always have every permission. A secondary account with
+  // full access passes every key too; otherwise its individual keys apply.
+  // Postgres RLS and RPCs enforce the same checks on the server.
+  bool can(String key) => hasFullAccess || permissions[key] == true;
+
+  /// Whether every data permission is granted, either individually or
+  /// through full access. Used for the "full permissions" badge.
+  bool get hasAllPermissions =>
+      hasFullAccess ||
+      kAllPermissionKeys.every(
+        (key) => key == kPermFullAccess || permissions[key] == true,
+      );
 
   factory Profile.fromMap(Map<String, dynamic> map) {
     final raw = map['permissions'];
@@ -108,6 +123,7 @@ class Product {
     this.unit = 'قطعة',
     this.createdBy,
     this.storeId,
+    this.imageUrl,
   });
 
   final String id;
@@ -120,6 +136,10 @@ class Product {
   final String? createdBy;
   final String? storeId;
 
+  /// Public Storage URL of the product image, or null when the product has
+  /// no image (also null before the `image_url` migration is applied).
+  final String? imageUrl;
+
   factory Product.fromMap(Map<String, dynamic> map) => Product(
         id: toStr(map['id']),
         name: toStr(map['name']),
@@ -130,6 +150,9 @@ class Product {
         isActive: toBool(map['is_active']),
         createdBy: map['created_by'] == null ? null : toStr(map['created_by']),
         storeId: map['store_id'] == null ? null : toStr(map['store_id']),
+        imageUrl: map['image_url'] == null || toStr(map['image_url']).isEmpty
+            ? null
+            : toStr(map['image_url']),
       );
 
   Map<String, dynamic> toMap() => <String, dynamic>{
@@ -139,6 +162,7 @@ class Product {
         'unit': unit,
         'stock': stock,
         'is_active': isActive,
+        'image_url': imageUrl,
       };
 }
 

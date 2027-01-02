@@ -8,6 +8,7 @@ import '../customer_form.dart';
 import '../digit_style.dart';
 import '../models.dart';
 import '../utils.dart';
+import '../widgets.dart';
 import 'products_screen.dart';
 
 class _DuplicateResolution {
@@ -468,6 +469,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
+                  ProductImageHero(imageUrl: product.imageUrl),
                   Text(
                     product.name,
                     textAlign: TextAlign.center,
@@ -686,7 +688,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
-                  'الحالة: ${statusLabel(editing.status)} — تغيير الحالة متاح للحساب الرئيسي فقط.',
+                  'الحالة: ${statusLabel(editing.status)} — تغيير الحالة متاح للحساب الرئيسي أو كامل الصلاحيات فقط.',
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
               ),
@@ -839,6 +841,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                     elevation: 0,
                     color: scheme.surfaceContainerHighest,
                     child: ListTile(
+                      leading: ProductThumbnail(
+                        imageUrl: product.imageUrl,
+                        size: 48,
+                      ),
                       title: Text(product.name),
                       subtitle: Text(
                         app.pricesEnabled
@@ -877,6 +883,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   elevation: 0,
                   color: scheme.surfaceContainerHighest,
                   child: ListTile(
+                    leading: ProductThumbnail(
+                      imageUrl: item.product.imageUrl,
+                      size: 40,
+                    ),
                     title: Text(item.product.name),
                     subtitle: Text(
                       !item.isValid
