@@ -89,6 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
               if (app.isMain)
                 NotificationTopBarButton(
                   unreadCount: app.unreadNotifications,
+                  digitStyle: app.digitStyle,
                   onPressed: () => Navigator.of(context).pushNamed(
                     AppRoutes.notifications,
                   ),
@@ -130,11 +131,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: StatCard(
                           label: 'طلبات اليوم',
-                          value: '${app.todayCount}',
+                          value: app.numberText(app.todayCount),
                           icon: Icons.today,
                           color: scheme.primary,
                           subtitle: app.pricesEnabled
-                              ? '${fmtMoney(app.todayTotal)} د.ع'
+                              ? '${app.moneyText(app.todayTotal)} د.ع'
                               : null,
                         ),
                       ),
@@ -142,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: StatCard(
                           label: 'الأسبوع',
-                          value: '${app.weekCount}',
+                          value: app.numberText(app.weekCount),
                           icon: Icons.date_range,
                           color: Colors.orange,
                         ),
@@ -155,7 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: StatCard(
                           label: 'الشهر',
-                          value: '${app.monthCount}',
+                          value: app.numberText(app.monthCount),
                           icon: Icons.calendar_month,
                           color: Colors.teal,
                         ),
@@ -164,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: StatCard(
                           label: 'السنة',
-                          value: '${app.yearCount}',
+                          value: app.numberText(app.yearCount),
                           icon: Icons.calendar_today,
                           color: Colors.indigo,
                         ),
@@ -188,15 +189,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       elevation: 0,
                       color: scheme.surfaceContainerHighest,
                       child: ListTile(
-                        leading: OrderNumberAvatar(o),
+                        leading: OrderNumberAvatar(
+                          o,
+                          digitStyle: app.digitStyle,
+                        ),
                         title: Text(o.customerName),
                         subtitle: Text(
-                          '${fmtDateTime(o.createdAt)} • ${statusLabel(o.status)}'
+                          '${app.dateTimeText(o.createdAt)} • ${statusLabel(o.status)}'
                           '${app.displayCreator(o).isEmpty ? '' : ' • ${app.displayCreator(o)}'}',
                         ),
                         trailing: app.pricesEnabled
                             ? Text(
-                                fmtMoney(o.total),
+                                app.moneyText(o.total),
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               )
                             : null,
@@ -232,6 +236,7 @@ class _TopItemsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final app = AppState.instance;
     return Card(
       elevation: 0,
       color: scheme.surfaceContainerHighest,
@@ -257,10 +262,10 @@ class _TopItemsSection extends StatelessWidget {
                   dense: true,
                   leading: CircleAvatar(
                     radius: 14,
-                    child: Text('${i + 1}'),
+                    child: Text(app.numberText(i + 1)),
                   ),
                   title: Text(items[i].name),
-                  trailing: Text('× ${items[i].quantity}'),
+                  trailing: Text('× ${app.numberText(items[i].quantity)}'),
                 ),
           ],
         ],

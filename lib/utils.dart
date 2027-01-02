@@ -1,19 +1,22 @@
 // أدوات تنسيق وتواريخ مساعدة.
 import 'package:intl/intl.dart';
 
+import 'digit_style.dart';
 import 'models.dart';
 
-final NumberFormat _money = NumberFormat('#,##0.##');
-final DateFormat _date = DateFormat('yyyy/MM/dd');
-final DateFormat _time = DateFormat('HH:mm');
+final NumberFormat _money = NumberFormat('#,##0.##', 'en_US');
+final DateFormat _date = DateFormat('yyyy/MM/dd', 'en_US');
+final DateFormat _time = DateFormat('HH:mm', 'en_US');
 
-String fmtMoney(num v) => _money.format(v);
+String fmtMoney(num v, {DigitStyle style = DigitStyle.latin}) =>
+    convertDigits(_money.format(v), style);
 
-String fmtDate(DateTime? d) => d == null ? '' : _date.format(d);
+String fmtDate(DateTime? d, {DigitStyle style = DigitStyle.latin}) =>
+    d == null ? '' : convertDigits(_date.format(d), style);
 
-String fmtDateTime(DateTime? d) {
+String fmtDateTime(DateTime? d, {DigitStyle style = DigitStyle.latin}) {
   if (d == null) return '';
-  return '${_date.format(d)} ${_time.format(d)}';
+  return convertDigits('${_date.format(d)} ${_time.format(d)}', style);
 }
 
 /// Shared Arabic-aware key for every search box in the app.
@@ -54,9 +57,15 @@ List<Customer> customerNameMatches(
       .toList();
 }
 
-String notificationBodyForDisplay(String body, bool showPrices) {
-  if (showPrices) return body;
-  return body.replaceAll(RegExp(r'\s*\|\s*المبلغ:[^|]*'), '');
+String notificationBodyForDisplay(
+  String body,
+  bool showPrices, {
+  DigitStyle style = DigitStyle.latin,
+}) {
+  final displayed = showPrices
+      ? body
+      : body.replaceAll(RegExp(r'\s*\|\s*المبلغ:[^|]*'), '');
+  return convertDigits(displayed, style);
 }
 
 /// The immediate native-notification batch and IDs that must remain eligible

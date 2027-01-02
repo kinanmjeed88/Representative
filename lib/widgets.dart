@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'digit_style.dart';
 import 'models.dart';
 import 'utils.dart';
 
@@ -197,6 +198,7 @@ class ActionTile extends StatelessWidget {
     required this.onTap,
     this.color,
     this.badge = 0,
+    this.digitStyle = DigitStyle.latin,
   });
 
   final IconData icon;
@@ -204,6 +206,7 @@ class ActionTile extends StatelessWidget {
   final VoidCallback onTap;
   final Color? color;
   final int badge;
+  final DigitStyle digitStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -246,7 +249,9 @@ class ActionTile extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                         child: Text(
-                          badge > 99 ? '99+' : '$badge',
+                          badge > 99
+                              ? convertDigits('99+', digitStyle)
+                              : formatNumber(badge, style: digitStyle),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: scheme.onError,
@@ -288,6 +293,7 @@ class TopBarActionButton extends StatelessWidget {
     required this.icon,
     this.iconColor,
     this.badge = 0,
+    this.digitStyle = DigitStyle.latin,
   });
 
   static const double buttonSize = 36;
@@ -297,6 +303,7 @@ class TopBarActionButton extends StatelessWidget {
   final IconData icon;
   final Color? iconColor;
   final int badge;
+  final DigitStyle digitStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -345,7 +352,7 @@ class TopBarActionButton extends StatelessWidget {
                   border: Border.all(color: scheme.surface, width: 1),
                 ),
                 child: Text(
-                  '$badge',
+                  formatNumber(badge, style: digitStyle),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: scheme.onError,
@@ -368,10 +375,12 @@ class NotificationTopBarButton extends StatelessWidget {
     super.key,
     required this.unreadCount,
     required this.onPressed,
+    this.digitStyle = DigitStyle.latin,
   });
 
   final int unreadCount;
   final VoidCallback onPressed;
+  final DigitStyle digitStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -379,9 +388,10 @@ class NotificationTopBarButton extends StatelessWidget {
       key: const ValueKey<String>('notifications-button'),
       tooltip: unreadCount == 0
           ? 'الإشعارات'
-          : 'الإشعارات — $unreadCount غير مقروءة',
+          : 'الإشعارات — ${formatNumber(unreadCount, style: digitStyle)} غير مقروءة',
       icon: Icons.notifications_none,
       badge: unreadCount,
+      digitStyle: digitStyle,
       onPressed: onPressed,
     );
   }
@@ -410,10 +420,16 @@ class ActionGrid extends StatelessWidget {
 
 /// Green for new pending invoices; gray after confirmation or 24 hours.
 class OrderNumberAvatar extends StatelessWidget {
-  const OrderNumberAvatar(this.order, {super.key, this.radius = 18});
+  const OrderNumberAvatar(
+    this.order, {
+    super.key,
+    this.radius = 18,
+    this.digitStyle = DigitStyle.latin,
+  });
 
   final OrderRow order;
   final double radius;
+  final DigitStyle digitStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -429,7 +445,7 @@ class OrderNumberAvatar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Text(
-            '${order.orderNumber}',
+            formatNumber(order.orderNumber, style: digitStyle),
             maxLines: 1,
             style: TextStyle(
               color: muted ? scheme.onSurfaceVariant : Colors.white,

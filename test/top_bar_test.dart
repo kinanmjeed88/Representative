@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:representative/app_theme.dart';
+import 'package:representative/digit_style.dart';
 import 'package:representative/quick_actions.dart';
 import 'package:representative/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -84,6 +85,28 @@ void main() {
     expect(controller.mode, ThemeMode.dark);
     expect(tester.widget<Icon>(themeIcon).icon, Icons.dark_mode);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('notification badge honors the selected digit style',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            actions: <Widget>[
+              NotificationTopBarButton(
+                unreadCount: 7,
+                digitStyle: DigitStyle.arabic,
+                onPressed: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('٧'), findsOneWidget);
+    expect(find.text('7'), findsNothing);
   });
 
   testWidgets('labelled theme toggle describes the current mode',

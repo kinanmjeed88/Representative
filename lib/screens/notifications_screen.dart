@@ -73,7 +73,7 @@ class NotificationsScreen extends StatelessWidget {
                     color: scheme.primary,
                   ),
                   title: Text(
-                    n.title,
+                    app.textWithDigits(n.title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -81,8 +81,12 @@ class NotificationsScreen extends StatelessWidget {
                     ),
                   ),
                   subtitle: Text(
-                    '${notificationBodyForDisplay(n.body, app.pricesEnabled)}\n'
-                    '${fmtDateTime(n.createdAt)}',
+                    '${notificationBodyForDisplay(
+                      n.body,
+                      app.pricesEnabled,
+                      style: app.digitStyle,
+                    )}\n'
+                    '${app.dateTimeText(n.createdAt)}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),

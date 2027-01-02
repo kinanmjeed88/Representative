@@ -133,8 +133,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                           final count = orders.length;
                           final total = activeCustomerTotal(orders);
                           final invoiceSummary = canViewOrders
-                              ? '\nعدد الفواتير: $count'
-                                  '${app.pricesEnabled ? ' • الإجمالي: ${fmtMoney(total)}' : ''}'
+                              ? '\nعدد الفواتير: ${app.numberText(count)}'
+                                  '${app.pricesEnabled ? ' • الإجمالي: ${app.moneyText(total)}' : ''}'
                               : '';
                           return Card(
                             elevation: 0,
@@ -151,7 +151,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                               ),
                               title: Text(customer.name),
                               subtitle: Text(
-                                '${customer.phone}\n${customer.location}'
+                                '${app.textWithDigits(customer.phone)}\n${customer.location}'
                                 '$invoiceSummary',
                               ),
                               isThreeLine: canViewOrders,
@@ -329,7 +329,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       _info(context, Icons.person, 'الاسم', customer.name),
-                      _info(context, Icons.phone, 'الهاتف', customer.phone),
+                      _info(
+                        context,
+                        Icons.phone,
+                        'الهاتف',
+                        app.textWithDigits(customer.phone),
+                      ),
                       _info(
                         context,
                         Icons.location_on,
@@ -343,14 +348,14 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                           context,
                           Icons.receipt,
                           'عدد الفواتير',
-                          '${orders.length}',
+                          app.numberText(orders.length),
                         ),
                         if (app.pricesEnabled)
                           _info(
                             context,
                             Icons.payments,
                             'إجمالي الفواتير',
-                            '${fmtMoney(total)} د.ع',
+                            '${app.moneyText(total)} د.ع',
                           ),
                       ],
                     ],
@@ -382,15 +387,19 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                     elevation: 0,
                     color: scheme.surfaceContainerHighest,
                     child: ListTile(
-                      leading: CircleAvatar(child: Text('${order.orderNumber}')),
-                      title: Text('فاتورة #${order.orderNumber}'),
+                      leading: CircleAvatar(
+                        child: Text(app.numberText(order.orderNumber)),
+                      ),
+                      title: Text(
+                        'فاتورة #${app.numberText(order.orderNumber)}',
+                      ),
                       subtitle: Text(
-                        '${fmtDateTime(order.createdAt)} • ${statusLabel(order.status)}'
+                        '${app.dateTimeText(order.createdAt)} • ${statusLabel(order.status)}'
                         '${app.displayCreator(order).isEmpty ? '' : ' • ${app.displayCreator(order)}'}',
                       ),
                       trailing: app.pricesEnabled
                           ? Text(
-                              fmtMoney(order.total),
+                              app.moneyText(order.total),
                               style: const TextStyle(fontWeight: FontWeight.bold),
                             )
                           : null,

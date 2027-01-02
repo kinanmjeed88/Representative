@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_navigation.dart';
 import '../app_state.dart';
 import '../app_theme.dart';
+import '../digit_style.dart';
 import '../models.dart';
 import '../password_policy.dart';
 
@@ -15,6 +16,20 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _savingPrices = false;
+  bool _savingDigitStyle = false;
+
+  Future<void> _changeDigitStyle(DigitStyle value) async {
+    if (value == AppState.instance.digitStyle) return;
+    setState(() => _savingDigitStyle = true);
+    final message = await AppState.instance.setDigitStyle(value);
+    if (!mounted) return;
+    setState(() => _savingDigitStyle = false);
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
+  }
 
   Future<void> _changePrices(bool value) async {
     setState(() => _savingPrices = true);
@@ -103,6 +118,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: app.isMain && !_savingPrices
                       ? _changePrices
                       : null,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Card(
+                elevation: 0,
+                color: scheme.surfaceContainerHighest,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.pin_outlined),
+                        title: const Text('نمط أرقام الفواتير'),
+                        subtitle: Text(
+                          app.isMain
+                              ? 'يطبق على التطبيق والفواتير وPDF لكل أجهزة المتجر.'
+                              : 'يدير هذا الإعداد الحساب الرئيسي للمتجر.',
+                          maxLines: 2,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<DigitStyle>(
+                        key: const ValueKey<String>('digit-style-selector'),
+                        segments: const <ButtonSegment<DigitStyle>>[
+                          ButtonSegment<DigitStyle>(
+                            value: DigitStyle.arabic,
+                            label: Text('١٢٣'),
+                          ),
+                          ButtonSegment<DigitStyle>(
+                            value: DigitStyle.latin,
+                            label: Text('123'),
+                          ),
+                        ],
+                        selected: <DigitStyle>{app.digitStyle},
+                        onSelectionChanged:
+                            app.isMain && !_savingDigitStyle
+                                ? (selection) =>
+                                    _changeDigitStyle(selection.first)
+                                : null,
+                      ),
+                      if (_savingDigitStyle) ...<Widget>[
+                        const SizedBox(height: 8),
+                        const LinearProgressIndicator(),
+                      ],
+                      const SizedBox(height: 8),
+                      Text(
+                        app.textWithDigits('معاينة: فاتورة #42 — 1,250.5 د.ع'),
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (_savingPrices) const LinearProgressIndicator(),

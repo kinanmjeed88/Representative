@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../config.dart';
 import '../diagnostics.dart';
 import '../customer_form.dart';
+import '../digit_style.dart';
 import '../models.dart';
 import '../utils.dart';
 import 'products_screen.dart';
@@ -153,9 +154,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 
   String _customerSubtitle(Customer customer) {
+    final app = AppState.instance;
     final phone = customer.phone.isEmpty
         ? 'الهاتف: غير مسجل'
-        : 'الهاتف: ${customer.phone}';
+        : 'الهاتف: ${app.textWithDigits(customer.phone)}';
     final location = customer.location.isEmpty
         ? 'الموقع: غير مسجل'
         : 'الموقع: ${customer.location}';
@@ -164,7 +166,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         : customer.id;
     final created = customer.createdAt == null
         ? ''
-        : ' • ${fmtDateTime(customer.createdAt)}';
+        : ' • ${app.dateTimeText(customer.createdAt)}';
     return '$phone • $location\nمعرّف: $shortId$created';
   }
 
@@ -378,7 +380,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   String _stockLabel(Product product) {
     final stock = _availableStock(product);
-    return stock > 0 ? 'المخزون: $stock' : 'نفد المخزون';
+    return stock > 0
+        ? 'المخزون: ${AppState.instance.numberText(stock)}'
+        : 'نفد المخزون';
   }
 
   void _increment(CartItem item) {
@@ -387,7 +391,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'المخزون المتاح من ${item.product.name}: $available',
+            'المخزون المتاح من ${item.product.name}: ${AppState.instance.numberText(available)}',
           ),
         ),
       );
@@ -412,7 +416,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'المخزون المتاح من ${product.name}: $available',
+            'المخزون المتاح من ${product.name}: ${AppState.instance.numberText(available)}',
           ),
         ),
       );
@@ -439,15 +443,16 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 
   Future<void> _showQuantitySheet(Product product) async {
-    final quantity = TextEditingController(text: '1');
+    final app = AppState.instance;
+    final quantity = TextEditingController(text: app.numberText(1));
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
           void change(int value) {
-            final next = (int.tryParse(quantity.text) ?? 1) + value;
-            quantity.text = next < 1 ? '1' : '$next';
+            final next = (parseInteger(quantity.text) ?? 1) + value;
+            quantity.text = app.numberText(next < 1 ? 1 : next);
             setSheetState(() {});
           }
 
@@ -470,7 +475,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'المخزون المتاح: ${_availableStock(product)}',
+                    'المخزون المتاح: ${app.numberText(_availableStock(product))}',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
@@ -504,7 +509,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: () {
-                      final value = int.tryParse(quantity.text.trim()) ?? 0;
+                      final value = parseInteger(quantity.text) ?? 0;
                       if (_add(product, quantity: value)) {
                         Navigator.of(sheetContext).pop();
                       }
@@ -669,7 +674,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         title: Text(
           editing == null
               ? 'فاتورة طلب جديدة'
-              : 'تعديل الفاتورة #${editing.orderNumber}',
+              : 'تعديل الفاتورة #${app.numberText(editing.orderNumber)}',
         ),
       ),
       body: ListenableBuilder(
@@ -837,7 +842,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                       title: Text(product.name),
                       subtitle: Text(
                         app.pricesEnabled
-                            ? '${fmtMoney(product.price)} د.ع / ${product.unit}'
+                            ? '${app.moneyText(product.price)} د.ع / ${product.unit}'
                                 ' • ${_stockLabel(product)}'
                             : '${product.unit} • ${_stockLabel(product)}',
                       ),
@@ -860,7 +865,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             const SizedBox(height: 18),
             if (_cart.isNotEmpty) ...<Widget>[
               Text(
-                'قائمة الطلب (${_cart.length} مادة)',
+                'قائمة الطلب (${app.numberText(_cart.length)} مادة)',
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
@@ -877,8 +882,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                       !item.isValid
                           ? 'مادة محذوفة — أعد اختيارها أو احذفها'
                           : app.pricesEnabled
-                              ? '${fmtMoney(item.product.price)} × ${item.quantity} = ${fmtMoney(item.lineTotal)}'
-                              : '${item.quantity} ${item.product.unit}',
+                              ? '${app.moneyText(item.product.price)} × ${app.numberText(item.quantity)} = ${app.moneyText(item.lineTotal)}'
+                              : '${app.numberText(item.quantity)} ${item.product.unit}',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -889,7 +894,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                           onPressed: () => _dec(item),
                         ),
                         Text(
-                          '${item.quantity}',
+                          app.numberText(item.quantity),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         IconButton(
@@ -917,7 +922,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                       Text(
-                        '${fmtMoney(_total)} د.ع',
+                        '${app.moneyText(_total)} د.ع',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 18,

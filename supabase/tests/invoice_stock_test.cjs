@@ -821,6 +821,59 @@ async function main() {
   }
   pass('deny-API RLS blocks select/insert/update/delete even with temporary grants');
 
+  // Store-wide numeral preference: legacy rows default to Arabic, only the
+  // active main account can change it, and invalid/secondary writes fail closed.
+  const initialDigitStyle = (await rows(
+    'select digit_style from public.profiles where id=$1', [MAIN],
+  ))[0].digit_style;
+  assert.equal(initialDigitStyle, 'arabic');
+  const secondaryDigitStyle = (await rows(
+    'select digit_style from public.profiles where id=$1', [SECONDARY_VIEW_ORDERS],
+  ))[0].digit_style;
+  assert.equal(secondaryDigitStyle, 'arabic');
+  await asUser(MAIN, 'select public.set_digit_style($1::text)', ['latin']);
+  assert.equal((await rows(
+    'select digit_style from public.profiles where id=$1', [MAIN],
+  ))[0].digit_style, 'latin');
+  await expectError(
+    SECONDARY_VIEW_ORDERS,
+    'select public.set_digit_style($1::text)',
+    ['arabic'],
+    /الحساب الرئيسي/,
+  );
+  await expectError(
+    MAIN,
+    'select public.set_digit_style($1::text)',
+    ['fullwidth'],
+    /نمط الأرقام غير صالح/,
+  );
+  await expectAnonError(
+    'select public.set_digit_style($1::text)',
+    ['arabic'],
+    /permission denied/,
+  );
+  assert.equal((await rows(
+    'select digit_style from public.profiles where id=$1', [MAIN],
+  ))[0].digit_style, 'latin');
+  // The deny-update RLS policy filters this direct write to zero rows. It must
+  // not become a second client path around the main-account RPC.
+  await asUser(
+    MAIN,
+    'update public.profiles set digit_style=$1 where id=$2',
+    ['arabic', MAIN],
+  );
+  assert.equal((await rows(
+    'select digit_style from public.profiles where id=$1', [MAIN],
+  ))[0].digit_style, 'latin');
+  const digitStylePrivileges = (await rows(`
+    select
+      has_function_privilege('authenticated','public.set_digit_style(text)','EXECUTE') as authenticated_execute,
+      has_function_privilege('anon','public.set_digit_style(text)','EXECUTE') as anon_execute
+  `))[0];
+  assert.equal(digitStylePrivileges.authenticated_execute, true);
+  assert.equal(digitStylePrivileges.anon_execute, false);
+  pass('store-wide digit style defaults, RPC authorization, RLS, and privileges');
+
   fs.writeFileSync('/tmp/representative-invoice-stock-results.json', JSON.stringify(results, null, 2));
   console.log(`ALL ${results.length} INVOICE STOCK TESTS PASSED`);
   await db.close();

@@ -175,7 +175,9 @@ void main() {
     );
     expect(first, findsOneWidget);
     expect(second, findsOneWidget);
-    for (final detail in <String>['0701', '0702', '11111111', '22222222']) {
+    // Phone numbers follow the store display preference; UUID prefixes remain
+    // identifiers and deliberately stay Latin.
+    for (final detail in <String>['٠٧٠١', '٠٧٠٢', '11111111', '22222222']) {
       expect(
         find.descendant(
           of: sheet,

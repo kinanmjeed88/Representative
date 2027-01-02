@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart' show errorText;
 import '../diagnostics.dart';
+import '../digit_style.dart';
 import '../models.dart';
 import '../utils.dart';
 
@@ -22,11 +23,13 @@ class StockReviewDialog extends StatefulWidget {
     required this.review,
     required this.canReconcile,
     required this.onConfirm,
+    this.digitStyle = DigitStyle.latin,
   });
 
   final OrderStockReview review;
   final bool canReconcile;
   final StockReviewConfirm onConfirm;
+  final DigitStyle digitStyle;
 
   @override
   State<StockReviewDialog> createState() => _StockReviewDialogState();
@@ -96,14 +99,18 @@ class _StockReviewDialogState extends State<StockReviewDialog> {
     final scheme = Theme.of(context).colorScheme;
     final review = widget.review;
     return AlertDialog(
-      title: Text('مراجعة مخزون الفاتورة #${review.orderNumber}'),
+      title: Text(
+        'مراجعة مخزون الفاتورة #${formatNumber(review.orderNumber, style: widget.digitStyle)}',
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('الزبون: ${review.customerName}',
-                style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(
+              'الزبون: ${review.customerName}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 8),
             if (review.isUnknown) ...<Widget>[
               Container(
@@ -136,7 +143,10 @@ class _StockReviewDialogState extends State<StockReviewDialog> {
             for (final item in review.items)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Text('${item.productName} — الكمية: ${item.quantity}'),
+                child: Text(
+                  '${item.productName} — '
+                  'الكمية: ${formatNumber(item.quantity, style: widget.digitStyle)}',
+                ),
               ),
             if (review.items.isEmpty) const Text('لا توجد بنود مواد.'),
             if (review.reviewStatus != null) ...<Widget>[
@@ -144,7 +154,9 @@ class _StockReviewDialogState extends State<StockReviewDialog> {
               Text('آخر مراجعة: ${review.reviewStatus} / ${review.decision}'),
               Text('بواسطة: ${review.reviewedByName ?? '—'}'),
               if (review.reviewedAt != null)
-                Text('الوقت: ${fmtDateTime(review.reviewedAt)}'),
+                Text(
+                  'الوقت: ${fmtDateTime(review.reviewedAt, style: widget.digitStyle)}',
+                ),
               if (review.evidenceRef != null)
                 Text('مرجع الدليل: ${review.evidenceRef}'),
               if (review.note.isNotEmpty) Text('ملاحظة: ${review.note}'),
@@ -289,6 +301,7 @@ Future<bool?> showStockReviewDialog(
   required OrderStockReview review,
   required bool canReconcile,
   required StockReviewConfirm onConfirm,
+  DigitStyle digitStyle = DigitStyle.latin,
 }) {
   return showDialog<bool>(
     context: context,
@@ -296,6 +309,7 @@ Future<bool?> showStockReviewDialog(
       review: review,
       canReconcile: canReconcile,
       onConfirm: onConfirm,
+      digitStyle: digitStyle,
     ),
   );
 }

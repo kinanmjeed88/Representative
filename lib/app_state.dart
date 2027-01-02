@@ -7,6 +7,7 @@ import 'account_manager_response.dart';
 import 'account_operation.dart';
 import 'config.dart';
 import 'diagnostics.dart';
+import 'digit_style.dart';
 import 'models.dart';
 import 'notification_service.dart';
 import 'password_policy.dart';
@@ -173,6 +174,16 @@ class AppState extends ChangeNotifier {
     final owner = isMain ? profile : mainProfile;
     return owner?.pricesEnabled ?? true;
   }
+  DigitStyle get digitStyle {
+    final owner = isMain ? profile : mainProfile;
+    return owner?.digitStyle ?? DigitStyle.arabic;
+  }
+  String numberText(num value) => formatNumber(value, style: digitStyle);
+  String moneyText(num value) => fmtMoney(value, style: digitStyle);
+  String dateText(DateTime? value) => fmtDate(value, style: digitStyle);
+  String dateTimeText(DateTime? value) =>
+      fmtDateTime(value, style: digitStyle);
+  String textWithDigits(String value) => convertDigits(value, digitStyle);
   bool can(String key) => profile?.can(key) ?? false;
   bool get canAccessProducts =>
       can(kPermViewProducts) ||
@@ -777,8 +788,12 @@ class AppState extends ChangeNotifier {
         revision,
         () => NotificationService.show(
           notificationId: notification.id,
-          title: notification.title,
-          body: notificationBodyForDisplay(notification.body, pricesEnabled),
+          title: convertDigits(notification.title, digitStyle),
+          body: notificationBodyForDisplay(
+            notification.body,
+            pricesEnabled,
+            style: digitStyle,
+          ),
         ),
       );
       if (outcome == null || !_authGuard.isCurrent(revision)) return;
@@ -1582,6 +1597,35 @@ class AppState extends ChangeNotifier {
   }
 
   // -------------------- Store settings --------------------
+
+  /// Changes the store-wide display preference through the narrowly scoped
+  /// main-account RPC. The profile refresh is intentional: it updates every
+  /// open screen and secondary devices through the existing profile sync.
+  Future<String?> setDigitStyle(DigitStyle style) async {
+    if (!isMain) return 'فقط الحساب الرئيسي يمكن تغيير نمط الأرقام.';
+    final revision = _authGuard.revision;
+    return runStoreMutation(
+      mutation: () async {
+        await db.rpc('set_digit_style', params: <String, dynamic>{
+          'p_style': digitStyleValue(style),
+        });
+      },
+      refresh: () async {
+        if (!_authGuard.isCurrent(revision)) return;
+        final user = authUser;
+        if (user != null) {
+          final loaded = await _loadProfileForAuth(
+            user.id,
+            expectedRevision: revision,
+          );
+          if (!_authGuard.isCurrent(revision)) return;
+          if (loaded) mainProfile = profile;
+        }
+        notifyListeners();
+      },
+      onRefreshError: _handleRefreshError,
+    );
+  }
 
   Future<String?> setPricesEnabled(bool enabled) async {
     if (!isMain) return 'فقط الحساب الرئيسي يمكن تغيير إعداد الأسعار.';

@@ -32,11 +32,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
       body: ListenableBuilder(
         listenable: app,
         builder: (context, _) {
+          final numberQuery = app.textWithDigits(q);
           final list = app.orders
               .where((o) =>
                   q.isEmpty ||
                   normalize(o.customerName).contains(q) ||
-                  '${o.orderNumber}'.contains(q))
+                  app
+                      .textWithDigits(o.orderNumber.toString())
+                      .contains(numberQuery))
               .toList();
           return Column(
             children: <Widget>[
@@ -64,15 +67,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             elevation: 0,
                             color: Theme.of(context).colorScheme.surfaceContainerHighest,
                             child: ListTile(
-                              leading: OrderNumberAvatar(o),
+                              leading: OrderNumberAvatar(
+                                o,
+                                digitStyle: app.digitStyle,
+                              ),
                               title: Text(o.customerName),
                               subtitle: Text(
-                                '${fmtDateTime(o.createdAt)} • ${statusLabel(o.status)}'
+                                '${app.dateTimeText(o.createdAt)} • ${statusLabel(o.status)}'
                                 '${creator.isEmpty ? '' : ' • $creator'}',
                               ),
                               trailing: app.pricesEnabled
                                   ? Text(
-                                      fmtMoney(o.total),
+                                      app.moneyText(o.total),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                       ),
