@@ -492,8 +492,12 @@ class _ProductImagePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Fixed finite width: double.infinity here breaks AlertDialog's
+    // intrinsic-width measurement. The dialog constraints clamp it on
+    // narrow screens.
+    const previewWidth = 400.0;
     final placeholder = Container(
-      width: double.infinity,
+      width: previewWidth,
       height: 140,
       color: scheme.surfaceContainerHighest,
       child: Column(
@@ -516,7 +520,7 @@ class _ProductImagePreview extends StatelessWidget {
     if (pendingBytes != null) {
       child = Image.memory(
         pendingBytes!,
-        width: double.infinity,
+        width: previewWidth,
         height: 140,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => placeholder,
@@ -524,7 +528,7 @@ class _ProductImagePreview extends StatelessWidget {
     } else if (existingUrl != null && existingUrl!.trim().isNotEmpty) {
       child = Image.network(
         existingUrl!.trim(),
-        width: double.infinity,
+        width: previewWidth,
         height: 140,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => placeholder,
@@ -536,7 +540,7 @@ class _ProductImagePreview extends StatelessWidget {
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: SizedBox(width: double.infinity, height: 140, child: child),
+      child: SizedBox(width: previewWidth, height: 140, child: child),
     );
   }
 }
