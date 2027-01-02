@@ -236,6 +236,21 @@ def main():
         check_contains("lib/config.dart", f"'{key}'", f"permission key {key}")
         check_contains("supabase/functions/account-manager/index.ts", f'"{key}"', f"permission key {key}")
 
+    # Canonical integrity metric names must stay pinned in the baseline
+    # (eight metrics, fixed order; dropping any one is a failure).
+    for metric in (
+        "profiles_count",
+        "auth_users_count",
+        "products_count",
+        "stock_sum",
+        "customers_count",
+        "orders_count",
+        "order_items_count",
+        "account_operations_count",
+    ):
+        check_contains("docs/PROJECT_BASELINE.md", metric, f"integrity metric {metric}")
+    check_contains("docs/INTEGRITY_FINGERPRINT.md", "stock_sum", "stock metric in integrity doc")
+
     # Password-length policy must stay synchronized across app and server.
     dart_min = check_int(r"kMinPasswordLength\s*=\s*(\d+)", "lib/password_policy.dart", "dart password min")
     shared_min = check_int(r"MIN_PASSWORD_LENGTH\s*=\s*(\d+)", "supabase/functions/_shared/password.ts", "shared password min")
