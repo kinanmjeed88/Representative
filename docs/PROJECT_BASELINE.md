@@ -109,8 +109,13 @@ notifications, order, orders, products, settings` (+ بوابة المصادقة
 
 ## 5) قاعدة البيانات — الجداول والدوال والثوابت
 
-الجداول المسجلة (`public`): `profiles`, `products`, `customers`,
-`orders`, `order_items`, `notifications`, `account_operations`.
+الجداول المسجلة (`public`، عشرة — مطابقة لجرد الإنتاج الفعلي):
+`profiles`, `products`, `customers`, `orders`, `order_items`,
+`notifications`, `account_operations`، وثلاثة جداول سير مخزون/تدقيق
+كلها RLS مفعّل بسياسات منع للواجهة البرمجية (`*_deny_api`):
+`order_stock_states` (حالة مخزون بنود الطلب)، `order_deletion_log`
+(سجل حذف الطلبات)، `order_stock_review_log` (سجل مراجعات المخزون —
+append-only: مشغّلات تمنع التعديل والحذف والقطع).
 
 ثوابت بنيوية (من مخطط الإنتاج الفعلي):
 
@@ -124,13 +129,28 @@ notifications, order, orders, products, settings` (+ بوابة المصادقة
   — RLS مفعّل وسياسة منع شاملة لغير `service_role`؛ قيود تطابق
   (حالة/أوقات/تناسق الادعاء)؛ `service_role` بلا DELETE.
 
-المشغّلات والدوال المسجلة: `profiles_expand_full_access`
-(`expand_full_access_permissions`)، `profiles_single_main_guard`
-(`enforce_single_main_profile` — رئيسي واحد فقط)،
-`trg_profiles_updated_at` (`set_updated_at`)،
+المشغّلات المسجلة في الإنتاج (7): على `profiles`:
+`profiles_expand_full_access`، `profiles_single_main_guard`
+(رئيسي واحد فقط)، `trg_profiles_updated_at`؛ على `customers`:
+`customers_unique_name_guard`؛ على `orders`: `orders_stock_state_init`؛
+على `order_stock_review_log`: منع التعديل/الحذف ومنع القطع
+(`prevent_order_stock_review_log_change`).
+
+الدوال المسجلة في الإنتاج (32 مدخلاً؛ `delete_customer` و`delete_order`
+كلٌّ منهما بتحميلين): فواتير ومخزون — `create_order`, `create_order_v2`,
+`update_order`, `update_order_status`, `delete_order`, `reserve_order_stock`,
+`restore_order_stock`, `ensure_order_stock_state`,
+`initialize_order_stock_state`, `review_order_stock`,
+`get_order_stock_review`, `get_order_stats`, `get_top_items`؛ زبائن —
+`save_customer`, `delete_customer`, `find_customers_by_name`,
+`customer_name_key`, `guard_customer_name`؛ صلاحيات ورئيسي —
 `current_has_permission(p_permission)`, `current_has_full_access()`,
-`current_main_id()`, `current_is_main()`، ودوال RPC للفواتير/المخزون
-في هجرات الفواتير.
+`current_main_id()`, `current_is_main()`, `main_account_exists`,
+`set_prices_enabled`, `set_digit_style`, `handle_new_user`؛ دوال
+مشغّلات داخلية — `enforce_single_main_profile`,
+`expand_full_access_permissions`, `set_updated_at`,
+`prevent_order_stock_review_log_change`. أي دالة/مشغّل/جدول جديد في
+الإنتاج دون هجرة مقابلة في المستودع وتسجيل هنا = انحراف يُصحح فوراً.
 
 سياسات RLS ملزمة:
 
@@ -240,14 +260,43 @@ notifications, order, orders, products, settings` (+ بوابة المصادقة
 python3 scripts/audit-project-baseline.py   # يجب أن يطبع PASS ويخرج 0
 ```
 
-يغطي السكربت: وجود كل ملف مسجل، المفاتيح الأحد عشر في الطبقات
-القابلة للفحص النصي، تزامن حد كلمة المرور، عقود الدالتين النصية،
-وجود الجداول/المشغلات/الدوال في الهجرات، أسماء الهجرات المسجلة،
-وخطوات CI والسكربتات. لا يغطي (تُفحص يدوياً): سلوك واجهة حي،
-المطابقة البايتية للدوال المنشورة، بصمات بيانات الإنتاج الحية
-(لها `INTEGRITY_FINGERPRINT.md`).
+يغطي السكربت: وجود كل ملف مسجل، **ورفض أي ملف كود جديد غير مسجل**
+في المجلدات المراقبة (`lib`, `test`, `supabase/migrations`,
+`supabase/functions`, `scripts`, `.github/workflows`,
+`.github/scripts`)، المفاتيح الأحد عشر في الطبقات القابلة للفحص
+النصي، تزامن حد كلمة المرور، عقود الدالتين النصية، وجود
+الجداول/المشغلات/الدوال في الهجرات، أسماء الهجرات المسجلة،
+وخطوات CI والسكربتات. ملفات وثائق جديدة في `docs/` تُطبع تحذيراً
+فقط ويجب تسجيلها عند اعتمادها. لا يغطي (تُفحص يدوياً): سلوك
+واجهة حي، المطابقة البايتية للدوال المنشورة، بصمات بيانات
+الإنتاج الحية (لها `INTEGRITY_FINGERPRINT.md`).
+
+## 11) بروتوكول الإضافة والتغيير والحذف المنظم
+
+**إضافة ميزة/ملف/أداة جديدة** (كلها في نفس الكوميت، بهذا الترتيب):
+
+1. نفّذ الكود مع اختبار سلوكي يثبت عمله الأساسي (لا اختبار شكلي).
+2. سجّله في القسم المناسب من هذا الملف (ميزة/ملف/جدول/دالة/أداة).
+3. أضف مساره إلى `REQUIRED_FILES` (وإلى فحوص المحتوى المناسبة) في
+   `scripts/audit-project-baseline.py` — ملف غير مسجل يُفشل التدقيق.
+4. شغّل التدقيق محلياً ثم CI كاملاً أخضر.
+5. أضف سطراً في «سجل التحديثات» أدناه (التاريخ + ماذا أُضيف ولماذا).
+
+**تغيير سلوك عنصر مسجل:** اختبار يثبت السلوك الجديد، وتحديث قسمه
+هنا، وسطر في السجل. تغيير الصلاحيات/المخزون/الفواتير/الحسابات يخضع
+للقواعد 3 و4 و9 أعلاه إضافة إلى هذا البروتوكول.
+
+**حذف أو استبدال عنصر مسجل** (يُمنع الصمت): سبب مكتوب في هذا الملف
+(القسم + سطر السجل) + البديل أو مبرر الإزالة + نقل/استبدال
+اختباراته السلوكية قبل حذفها + إزالة تسجيله من القاعدة والسكربت
+في نفس الكوميت. الحذف دون هذه الخطوات يفشل في التدقيق حتماً
+(عنصر مسجل غائب)، ولن يمر CI.
 
 ## سجل التحديثات
 
 - 2027-01-02 — إنشاء القاعدة الثابتة (v1) عند الكوميت `7ac2cf2`:
   تثبيت كامل للميزات والأدوات والتعليمات + تدقيق آلي مربوط بـCI.
+- 2027-01-02 — مراجعة حماية أخيرة: تصحيح جرد الإنتاج (جداول
+  `order_stock_states`/`order_deletion_log`/`order_stock_review_log`
+  والمشغّلات والدوال الكاملة)، إضافة بوابة الملفات غير المسجلة
+  للتدقيق، وبروتوكول الإضافة/التغيير/الحذف المنظم (قسم 11).

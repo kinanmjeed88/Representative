@@ -198,9 +198,38 @@ def check_int(pattern, rel, label):
     return int(match.group(1))
 
 
+WATCHED_DIRS = [
+    ("lib", "*.dart"),
+    ("test", "*.dart"),
+    ("supabase/migrations", "*.sql"),
+    ("supabase/functions", "*.ts"),
+    ("scripts", "*"),
+    (".github/workflows", "*.yml"),
+    (".github/scripts", "*.py"),
+]
+warnings = []
+
+
+def check_unregistered_files():
+    """New code files must be registered in the baseline in the same commit."""
+    registered = set(REQUIRED_FILES)
+    for dirname, pattern in WATCHED_DIRS:
+        for path in sorted((ROOT / dirname).rglob(pattern)):
+            if path.is_file():
+                rel = path.relative_to(ROOT).as_posix()
+                if rel not in registered:
+                    failures.append(f"unregistered file: {rel} (register it in docs/PROJECT_BASELINE.md and this script)")
+    for path in sorted((ROOT / "docs").rglob("*.md")):
+        if path.is_file():
+            rel = path.relative_to(ROOT).as_posix()
+            if rel not in registered:
+                warnings.append(f"unregistered doc (register in baseline): {rel}")
+
+
 def main():
     for rel in REQUIRED_FILES:
         check_file(rel)
+    check_unregistered_files()
 
     # Permission keys must exist in Dart config and in the Edge function.
     for key in PERMISSION_KEYS:
@@ -248,11 +277,29 @@ def main():
         "create table public.orders",
         "create table public.order_items",
         "create table public.account_operations",
+        "order_stock_states",
+        "order_deletion_log",
+        "create table public.order_stock_review_log",
         "enforce_single_main_profile",
         "expand_full_access_permissions",
+        "customers_unique_name_guard",
+        "orders_stock_state_init",
+        "prevent_order_stock_review_log_change",
         "current_has_permission",
         "current_has_full_access",
         "current_main_id",
+        "current_is_main",
+        "create_order_v2",
+        "reserve_order_stock",
+        "review_order_stock",
+        "get_order_stats",
+        "get_top_items",
+        "save_customer",
+        "find_customers_by_name",
+        "set_prices_enabled",
+        "set_digit_style",
+        "handle_new_user",
+        "main_account_exists",
         "product-images",
     ):
         if needle not in all_sql:
@@ -274,6 +321,8 @@ def main():
         failures.append("deploy script must never disable JWT verification (--no-verify-jwt in deploy command)")
     check_contains("scripts/test-account-manager.sh", "MAIN_PASSWORD", "env-based JWT test credentials")
 
+    for warning in warnings:
+        print(f"  WARN {warning}")
     if failures:
         print(f"BASELINE AUDIT FAILED ({len(failures)} problem(s)):")
         for failure in failures:
