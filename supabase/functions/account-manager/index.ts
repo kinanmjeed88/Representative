@@ -65,6 +65,7 @@ const permissionKeys = [
   "can_delete_customers",
   "can_edit_orders",
   "can_delete_orders",
+  "can_full_access",
 ] as const;
 
 type JsonObject = Record<string, unknown>;
