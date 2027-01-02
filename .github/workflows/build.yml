@@ -33,7 +33,17 @@ jobs:
         if: failure()
         run: python3 .github/scripts/annotate_failure.py "$RUNNER_TEMP/flutter-test.log" "Flutter test"
       # Errors, warnings, and infos all fail the build. No ignores or flags hide them.
-      - run: flutter analyze
+      - name: Run flutter analyze
+        shell: bash
+        run: |
+          set +e
+          flutter analyze > "$RUNNER_TEMP/flutter-analyze.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/flutter-analyze.log"
+          exit "$status"
+      - name: Annotate flutter analyze failures
+        if: failure()
+        run: python3 .github/scripts/annotate_failure.py "$RUNNER_TEMP/flutter-analyze.log" "Flutter analyze"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
