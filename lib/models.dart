@@ -2,10 +2,12 @@
 
 import 'dart:convert';
 
+import 'digit_style.dart';
+
 num toNum(dynamic value) {
   if (value == null) return 0;
   if (value is num) return value;
-  return num.tryParse(value.toString()) ?? 0;
+  return parseNumber(value.toString()) ?? 0;
 }
 
 int toIntValue(dynamic value) => toNum(value).toInt();
@@ -33,6 +35,7 @@ class Profile {
     this.createdAt,
     this.deletedAt,
     this.pricesEnabled = true,
+    this.digitStyle = DigitStyle.arabic,
   });
 
   final String id;
@@ -45,6 +48,7 @@ class Profile {
   final DateTime? createdAt;
   final DateTime? deletedAt;
   final bool pricesEnabled;
+  final DigitStyle digitStyle;
 
   bool get isMain => role == 'main';
 
@@ -73,6 +77,9 @@ class Profile {
       pricesEnabled: map['prices_enabled'] == null
           ? true
           : toBool(map['prices_enabled']),
+      digitStyle: digitStyleFromDatabase(
+        map['digit_style'] == null ? null : toStr(map['digit_style']),
+      ),
     );
   }
 
@@ -86,6 +93,7 @@ class Profile {
         'permissions': permissions,
         'deleted_at': deletedAt?.toUtc().toIso8601String(),
         'prices_enabled': pricesEnabled,
+        'digit_style': digitStyleValue(digitStyle),
       };
 }
 

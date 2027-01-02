@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:representative/digit_style.dart';
 import 'package:representative/models.dart';
 import 'package:representative/screens/stock_review_dialog.dart';
 
@@ -63,6 +64,26 @@ void main() {
     expect(decision.value, isNull);
     final confirm = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(confirm.onPressed, isNull);
+  });
+
+  testWidgets('review dialog renders Arabic-Indic digits when selected',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StockReviewDialog(
+            review: _review(),
+            canReconcile: false,
+            digitStyle: DigitStyle.arabic,
+            onConfirm: _unexpectedReview,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('مراجعة مخزون الفاتورة #٤٢'), findsOneWidget);
+    expect(find.text('منتج مكرر — الكمية: ٢'), findsOneWidget);
+    expect(find.text('منتج مكرر — الكمية: ٣'), findsOneWidget);
   });
 
   testWidgets('resolved decision requires evidence before confirmation',

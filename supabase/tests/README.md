@@ -8,12 +8,12 @@ profiles and a test `auth.uid()` function.
 `current_main_id_rls_test.cjs` applies the parent-profile fix to an isolated
 PGlite database and verifies inactive/deleted-parent and cross-store behavior.
 
-`invoice_stock_test.cjs` replays the migration chain and runs 43 checks covering
+`invoice_stock_test.cjs` replays the migration chain and runs 44 checks covering
 invoice stock states, both explicit deletion choices, customer deletion,
 permissions, identity preservation, unknown-state fail-closed behavior,
 transaction rollback, reviewer-scoped retries, malformed items, append-only
-RLS, and temporary-grant API denial. PGlite is single-user/single-connection,
-so it is not a concurrency test.
+RLS, temporary-grant API denial, and store-wide digit-style defaults/RPC/RLS.
+PGlite is single-user/single-connection, so it is not a concurrency test.
 
 From the repository root, with Node.js:
 
@@ -118,7 +118,7 @@ account-manager stub suite (51 scenarios plus the password-log check; 52 `PASS`
 lines total), the Edge password smoke suite (13/13, including current default
 keys, legacy user-key fallback, main-account-settings legacy headers, and
 fail-closed secret-only configuration), PGlite operation checks
-(6/6), and invoice/stock checks (43/43). Fresh disposable PostgreSQL 17.12 runs
+(6/6), and PGlite invoice/stock checks (44/44, including digit-style RPC/RLS). Fresh disposable PostgreSQL 17.12 runs
 also passed the 13 claim checks, 6 idempotency checks, 43 stock checks, 4
 concurrency checks, and the current-main assertions; a local PostgREST
 claim/RLS harness passed 6/6. The stock replay explicitly excludes the

@@ -76,6 +76,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       context,
       review: reviewData,
       canReconcile: AppState.instance.isMain,
+      digitStyle: AppState.instance.digitStyle,
       onConfirm: (decision, {evidenceType, evidenceRef, note}) =>
           AppState.instance.reviewOrderStock(
         reviewData.orderId,
@@ -117,6 +118,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       items: _items,
       creatorName: app.displayCreator(order),
       showPrices: app.pricesEnabled,
+      digitStyle: app.digitStyle,
     );
   }
 
@@ -158,8 +160,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final navigator = Navigator.of(context);
     final confirmed = await showOrderDeleteDialog(
       context,
-      orderNumber: order.orderNumber,
-      onConfirm: (restoreStock) => AppState.instance.deleteOrder(
+        orderNumber: order.orderNumber,
+        digitStyle: AppState.instance.digitStyle,
+        onConfirm: (restoreStock) => AppState.instance.deleteOrder(
         order.id,
         restoreStock: restoreStock,
       ),
@@ -212,9 +215,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final creator = app.displayCreator(o);
     final info = <_OrderInfo>[
       _OrderInfo(Icons.person, 'الزبون', o.customerName),
-      _OrderInfo(Icons.phone, 'الهاتف', o.customerPhone),
+      _OrderInfo(Icons.phone, 'الهاتف', app.textWithDigits(o.customerPhone)),
       _OrderInfo(Icons.location_on, 'الموقع', o.customerLocation),
-      _OrderInfo(Icons.schedule, 'التاريخ', fmtDateTime(o.createdAt)),
+      _OrderInfo(Icons.schedule, 'التاريخ', app.dateTimeText(o.createdAt)),
       _OrderInfo(Icons.info_outline, 'الحالة', statusLabel(o.status)),
       _OrderInfo(Icons.badge, 'بواسطة', creator),
       if (o.notes.isNotEmpty)
@@ -228,7 +231,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           children: <Widget>[
             const Text('فاتورة'),
             const SizedBox(width: 8),
-            OrderNumberAvatar(o, radius: 14),
+            OrderNumberAvatar(
+              o,
+              radius: 14,
+              digitStyle: app.digitStyle,
+            ),
           ],
         ),
         actions: <Widget>[
@@ -410,12 +417,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     title: Text(it.productName),
                     subtitle: Text(
                       app.pricesEnabled
-                          ? '${fmtMoney(it.unitPrice)} × ${it.quantity}'
-                          : 'الكمية: ${it.quantity}',
+                          ? '${app.moneyText(it.unitPrice)} × ${app.numberText(it.quantity)}'
+                          : 'الكمية: ${app.numberText(it.quantity)}',
                     ),
                     trailing: app.pricesEnabled
                         ? Text(
-                            fmtMoney(it.subtotal),
+                            app.moneyText(it.subtotal),
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           )
                         : null,
@@ -435,7 +442,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   const Text('المجموع الكلي',
                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   Text(
-                    '${fmtMoney(o.total)} د.ع',
+                    '${app.moneyText(o.total)} د.ع',
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                   ),
                 ],

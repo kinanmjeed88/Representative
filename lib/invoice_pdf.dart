@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'bundled_font.dart';
+import 'digit_style.dart';
 import 'models.dart';
 import 'pdf_text.dart';
 import 'utils.dart';
@@ -15,14 +16,21 @@ List<String> invoiceTableHeaders(bool showPrices) => showPrices
     ? <String>['الإجمالي', 'السعر', 'الكمية', 'المادة']
     : <String>['الكمية', 'المادة'];
 
-List<String> invoiceTableCells(OrderItem item, bool showPrices) => showPrices
+List<String> invoiceTableCells(
+  OrderItem item,
+  bool showPrices, {
+  DigitStyle style = DigitStyle.latin,
+}) => showPrices
     ? <String>[
-        '${fmtMoney(item.subtotal)} د.ع',
-        '${fmtMoney(item.unitPrice)} د.ع',
-        '${item.quantity}',
+        '${fmtMoney(item.subtotal, style: style)} د.ع',
+        '${fmtMoney(item.unitPrice, style: style)} د.ع',
+        formatNumber(item.quantity, style: style),
         item.productName,
       ]
-    : <String>['${item.quantity}', item.productName];
+    : <String>[
+        formatNumber(item.quantity, style: style),
+        item.productName,
+      ];
 
 /// Builds the same printable A4 document for both the print dialog and PDF
 /// export. The font is bundled so Arabic text does not depend on a device font.
@@ -31,6 +39,7 @@ Future<Uint8List> buildInvoicePdf({
   required List<OrderItem> items,
   required String creatorName,
   bool showPrices = true,
+  DigitStyle digitStyle = DigitStyle.latin,
 }) async {
   final regular = pw.Font.ttf(
     await loadBundledFont('assets/fonts/Amiri-Regular.ttf'),
@@ -82,10 +91,10 @@ Future<Uint8List> buildInvoicePdf({
     );
   }
 
-  final invoiceDate = fmtDateTime(order.createdAt);
+  final invoiceDate = fmtDateTime(order.createdAt, style: digitStyle);
   final primaryInfo = <List<String>>[
     <String>['الزبون', order.customerName],
-    <String>['الهاتف', order.customerPhone],
+    <String>['الهاتف', convertDigits(order.customerPhone, digitStyle)],
     <String>['الموقع', order.customerLocation],
     <String>['التاريخ', invoiceDate],
     <String>['الحالة', statusLabel(order.status)],
@@ -134,7 +143,7 @@ Future<Uint8List> buildInvoicePdf({
               ),
               pw.SizedBox(height: 2),
               text(
-                'فاتورة رقم #${order.orderNumber}',
+                'فاتورة رقم #${formatNumber(order.orderNumber, style: digitStyle)}',
                 size: 15,
                 isBold: true,
                 align: pw.TextAlign.center,
@@ -192,8 +201,11 @@ Future<Uint8List> buildInvoicePdf({
             ),
             ...items.map(
               (item) => pw.TableRow(
-                children: invoiceTableCells(item, showPrices)
-                    .map((value) => cell(value))
+                children: invoiceTableCells(
+                  item,
+                  showPrices,
+                  style: digitStyle,
+                ).map((value) => cell(value))
                     .toList(),
               ),
             ),
@@ -218,7 +230,11 @@ Future<Uint8List> buildInvoicePdf({
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: <pw.Widget>[
                   text('المجموع الكلي', size: 12, isBold: true),
-                  text('${fmtMoney(order.total)} د.ع', size: 14, isBold: true),
+                  text(
+                    '${fmtMoney(order.total, style: digitStyle)} د.ع',
+                    size: 14,
+                    isBold: true,
+                  ),
                 ],
               ),
             ),

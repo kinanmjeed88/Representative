@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_navigation.dart';
 import '../app_state.dart';
 import '../config.dart';
+import '../digit_style.dart';
 import '../models.dart';
 import '../utils.dart';
 import '../widgets.dart';
@@ -68,13 +69,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   String _details(Product product, bool showPrices) {
+    final app = AppState.instance;
     final details = <String>[
       if (showPrices)
-        '${fmtMoney(product.price)} د.ع / ${product.unit}'
+        '${app.moneyText(product.price)} د.ع / ${product.unit}'
       else
         product.unit,
       if (product.category.isNotEmpty) product.category,
-      'المخزون: ${product.stock}',
+      'المخزون: ${app.numberText(product.stock)}',
     ];
     return details.join(' • ');
   }
@@ -222,9 +224,14 @@ class ProductFormDialogState extends State<ProductFormDialog> {
     super.initState();
     final e = widget.existing;
     _name = TextEditingController(text: e?.name ?? '');
-    _price = TextEditingController(text: e == null ? '' : '${e.price}');
+    final app = AppState.instance;
+    _price = TextEditingController(
+      text: e == null ? '' : app.numberText(e.price),
+    );
     _unit = TextEditingController(text: e?.unit ?? 'قطعة');
-    _stock = TextEditingController(text: e == null ? '0' : '${e.stock}');
+    _stock = TextEditingController(
+      text: app.numberText(e?.stock ?? 0),
+    );
     _category = TextEditingController(text: e?.category ?? '');
     _isActive = e?.isActive ?? true;
   }
@@ -241,9 +248,9 @@ class ProductFormDialogState extends State<ProductFormDialog> {
 
   Future<void> _save() async {
     final pricesEnabled = AppState.instance.pricesEnabled;
-    final parsedPrice = num.tryParse(_price.text.trim());
+    final parsedPrice = parseNumber(_price.text);
     final price = pricesEnabled ? parsedPrice : widget.existing?.price ?? 0;
-    final stock = int.tryParse(_stock.text.trim());
+    final stock = parseInteger(_stock.text);
     if (_name.text.trim().isEmpty) {
       setState(() => _error = 'اسم المادة مطلوب.');
       return;

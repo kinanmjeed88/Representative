@@ -158,7 +158,7 @@ void main() {
 
     // Catalogue stock is 8 and the old invoice contributed 5, so the edit
     // can reach 13 rather than stopping at the catalogue value of 8.
-    expect(find.text('13'), findsOneWidget);
+    expect(find.text('١٣'), findsOneWidget);
   });
 
   testWidgets('customer invoice summaries require order-read permission',

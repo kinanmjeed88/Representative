@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:representative/bundled_font.dart';
+import 'package:representative/digit_style.dart';
 import 'package:representative/invoice_pdf.dart';
 import 'package:representative/models.dart';
 import 'package:representative/pdf_text.dart';
@@ -76,6 +77,27 @@ void main() {
     expect(invoiceTableHeaders(false), <String>['الكمية', 'المادة']);
     expect(invoiceTableCells(items.first, true).last, 'ماء');
     expect(invoiceTableCells(items.first, false).last, 'ماء');
+    expect(
+      invoiceTableCells(items.first, true, style: DigitStyle.arabic),
+      <String>['٣٦ د.ع', '١٨ د.ع', '٢', 'ماء'],
+    );
+    expect(
+      invoiceTableCells(items.first, false, style: DigitStyle.latin),
+      <String>['2', 'ماء'],
+    );
+    final identifiedItem = OrderItem(
+      id: 'identified-item',
+      orderId: order.id,
+      productName: 'منتج 42',
+      quantity: 2,
+      unitPrice: 18,
+      subtotal: 36,
+    );
+    expect(
+      invoiceTableCells(identifiedItem, true, style: DigitStyle.arabic).last,
+      'منتج 42',
+      reason: 'Free-text product names and identifiers are not rewritten.',
+    );
 
     final bytes = await buildInvoicePdf(
       order: order,
@@ -94,5 +116,14 @@ void main() {
     );
     expect(withoutPrices.length, greaterThan(1000));
     expect(withoutPrices.take(4).toList(), <int>[37, 80, 68, 70]);
+
+    final arabicDigits = await buildInvoicePdf(
+      order: order,
+      items: items,
+      creatorName: 'صاحب المتجر',
+      digitStyle: DigitStyle.arabic,
+    );
+    expect(arabicDigits.length, greaterThan(1000));
+    expect(arabicDigits.take(4).toList(), <int>[37, 80, 68, 70]);
   });
 }
