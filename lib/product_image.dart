@@ -87,7 +87,7 @@ String productImageStoragePath({
 String? productImageStoragePathFromUrl(String? url) {
   if (url == null) return null;
   final trimmed = url.trim();
-  final marker = '/object/public/$kProductImagesBucket/';
+  const marker = '/object/public/$kProductImagesBucket/';
   final index = trimmed.indexOf(marker);
   if (index < 0) return null;
   var path = trimmed.substring(index + marker.length);
