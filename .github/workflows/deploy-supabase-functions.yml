@@ -1,0 +1,38 @@
+name: Deploy account-manager (manual, production)
+
+# Prepared for the approved upgrade in
+# docs/ACCOUNT_MANAGER_PRODUCTION_UPGRADE_PLAN.md.
+# Manual only (workflow_dispatch) and additionally gated by the "apply"
+# confirmation input, so it can never run on push or schedule.
+# Requires repository secret SUPABASE_ACCESS_TOKEN (add it in GitHub repo
+# Settings > Secrets; never paste it into chat or code).
+# Prerequisite: migration 20261230240000_account_operation_idempotency must
+# already be applied to qeejpdijhksxkmtzpbdj.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Confirm deploying REPO account-manager to PRODUCTION qeejpdijhksxkmtzpbdj"
+        type: boolean
+        required: true
+        default: false
+
+jobs:
+  deploy:
+    if: ${{ inputs.apply == true }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Deploy account-manager via Supabase CLI
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          # Non-interactive confirmation; the workflow_dispatch "apply"
+          # input above is the human confirmation gate.
+          SUPABASE_YES: "1"
+        run: bash scripts/deploy-account-manager.sh
+      - name: Reminder
+        run: echo "Now verify ACTIVE/new version/verify_jwt in the dashboard, check the no-JWT 401 smoke, then run scripts/test-account-manager.sh with real main credentials."

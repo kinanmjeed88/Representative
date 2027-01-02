@@ -91,6 +91,6 @@ void main() {
     expect(await app.deleteOrder('order-1', restoreStock: true),
         'لا تملك صلاحية حذف الفواتير.');
     expect(await app.setOrderStatus('order-1', 'confirmed'),
-        'فقط الحساب الرئيسي يمكن تغيير حالة الفاتورة.');
+        'فقط الحساب الرئيسي أو حساب كامل الصلاحيات يمكن تغيير حالة الفاتورة.');
   });
 }
