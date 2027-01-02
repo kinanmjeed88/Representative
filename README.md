@@ -139,3 +139,7 @@ flutter build windows --release
 - Windows على `windows-2022`: `flutter build windows --release` وارتفاع artifact باسم `windows-build`.
 
 بعد اكتمال المهمة تظهر artifacts في صفحة Actions. بناء Android Release مهيأ ليتطلب أسرار GitHub Actions الأربعة: `KEYSTORE_BASE64` (ملف `.p12` بصيغة base64 سطر واحد) و`KEYSTORE_STORE_PASSWORD` و`KEYSTORE_KEY_ALIAS` و`KEYSTORE_KEY_PASSWORD`؛ ويفشل إذا غابت بدلاً من السقوط تلقائياً إلى توقيع debug. يُفك ترميز الملف في `$RUNNER_TEMP` أثناء البناء فقط ثم يُحذف، ولا يُكتب أي سر في المستودع. ينفّذ CI أيضاً `apksigner verify` على ملف APK قبل رفعه؛ هذا يثبت صحة التوقيع الرقمي للملف، ولا ندعّي هوية شهادة محددة دون فحص مستقل.
+
+## القاعدة الثابتة للمشروع
+
+المرجع الملزم الوحيد لميزات التطبيق وأدواته وقاعدة بياناته وتعليمات تعديله هو [`docs/PROJECT_BASELINE.md`](docs/PROJECT_BASELINE.md): أي حذف أو تغيير لعنصر مسجل هناك محظور دون تحديث الوثيقة وسكربت التدقيق في نفس الكوميت مع ذكر السبب. شغّل `python3 scripts/audit-project-baseline.py` قبل أي دمج (مربوط بـCI أيضاً) — أي غياب عنصر مسجل يُفشل التدقيق فوراً.
